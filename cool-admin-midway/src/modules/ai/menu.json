@@ -125,7 +125,7 @@
             "router": "/ai/channel",
             "perms": null,
             "type": 1,
-            "icon": "icon-link",
+            "icon": "icon-common",
             "orderNum": 2,
             "viewPath": "modules/ai/views/channel.vue",
             "keepAlive": true,

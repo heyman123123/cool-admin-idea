@@ -447,7 +447,7 @@
     "router": "/",
     "perms": null,
     "type": 1,
-    "icon": null,
+    "icon": "icon-home",
     "orderNum": 0,
     "viewPath": "modules/base/views/home/index.vue",
     "keepAlive": true,

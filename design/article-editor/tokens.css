@@ -1,0 +1,66 @@
+/* 极简白 · 设计变量（Cool Admin 文章编辑器） */
+:root {
+  /* 颜色（按角色定义，换主题只改这里） */
+  --color-bg: #FAFAF9;            /* 页面底色 */
+  --color-surface: #FFFFFF;       /* 卡片、面板 */
+  --color-surface-2: #F4F4F5;     /* 次一级表面：工具条、浅底 */
+  --color-text: #18181B;          /* 正文 */
+  --color-text-soft: #3F3F46;     /* 正文段落 */
+  --color-muted: #6B6B73;         /* 次要文字 */
+  --color-faint: #A1A1AA;         /* 占位、弱提示 */
+  --color-line: #E4E4E7;          /* 边框、分割线 */
+  --color-line-strong: #D4D4D8;   /* 需要更清楚的分隔 */
+  --color-primary: #18181B;       /* 主色：主按钮 */
+  --color-primary-ink: #FFFFFF;   /* 主色上的文字 */
+  --color-accent: #2563EB;        /* 强调：链接、选中、焦点 */
+  --color-accent-ink: #1D4ED8;
+  --color-accent-soft: rgba(37, 99, 235, 0.08);
+  --color-success: #15803D;
+  --color-success-soft: rgba(21, 128, 61, 0.10);
+  --color-danger: #DC2626;
+
+  /* 字体 */
+  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-sans);
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* 字号阶梯（1.25） */
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 15px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 26px;
+  --text-3xl: 32px;
+
+  /* 间距（4 / 8 倍数） */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* 圆角 */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-full: 999px;
+
+  /* 阴影 */
+  --shadow-sm: 0 1px 2px rgba(24, 24, 27, 0.06);
+  --shadow-md: 0 4px 14px rgba(24, 24, 27, 0.08);
+  --shadow-focus: 0 0 0 3px rgba(37, 99, 235, 0.14);
+
+  /* 动效 */
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --ease-spring: cubic-bezier(.34, 1.4, .64, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0ms; --dur: 0ms; }
+}
