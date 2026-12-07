@@ -1,6 +1,15 @@
 ## 验收结论
 
-有缺陷。当前版本不能进入产品验收，建议回退至缺陷修复阶段；至少需完成 Nuxt 前台与会员客户端交付，并修复后端真实 404、防刷与运行时联调问题后复验。
+有缺陷。当前版本不能进入产品验收，建议回退至前端缺陷修复阶段；必须完成 Nuxt 前台与会员客户端交付，并将后端修复部署到验收端口后复验。
+
+## 复验记录（后端修复 d7b68a6）
+
+- 本轮复验基于 QA 报告提交 `e076eb9`，并核对后端修复提交 `d7b68a6`。
+- `d7b68a6` 静态代码已补齐 BUG-3～BUG-5：显式 404、IP+站点 60 次/分钟限流、404 阈值封禁、slug 归一化、45 秒进程内负缓存和 `/open/cms/security` 指标。
+- 修复提交的验证记录显示独立 8002 曾完成 guard 探针，但本轮 8002 未监听；8001 仍是旧工作树 `/Users/mopeiji/Desktop/cool-admin-idea/cool-admin-midway` 的 PID 58849。故 BUG-3～BUG-5 只能记为“代码核对通过、验收环境未复验”，不能记为端到端通过。
+- 本轮实测 8001：`GET /open/cms/security`、`POST /app/saas/auth/login`、`GET /app/saas/me` 均返回 HTTP 200 + `code=1001 Not Found`；这证明验收端口仍未部署 `d7b68a6`。
+- 本轮实测 3000 仍连接失败；`git ls-tree -r d7b68a6` 仍无 `cool-admin-nuxt/`、sitemap 或 robots，BUG-1（P0，前端）未修复，是当前不能放行的决定性缺陷。
+- 本轮 Playwright 重新打开 9000，仍为既有 COOL-ADMIN 登录页；截图 `qa-recheck-admin.png` 已随复验评论附加。该页面不能替代缺失的 Nuxt 客户端页面。
 
 ## 环境与版本
 
@@ -91,3 +100,5 @@
 ## 发布建议
 
 不发布，结论为「有缺陷」。先由前端补齐 `cool-admin-nuxt` 及 Nuxt 真实运行链路，后端确认 482d1c3 已部署到验收实例并补上真 404、限流、归一、指标；随后在 MySQL/Redis 可用且有至少两个站点的环境复验 AC-1~AC-23，重点保留 SSR HTML、HTTP 状态码、查询计数、429、token 站点隔离、httpOnly cookie 和后台白名单截图/响应证据。
+
+复验裁定：BUG-3～BUG-5 在 `d7b68a6` 中代码核对通过，但因 8001 未部署该提交，不关闭运行时验收项；BUG-1 仍为未修复的 P0 前端缺陷。
