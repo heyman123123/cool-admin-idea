@@ -6,6 +6,7 @@ import { PayWithdrawEntity } from '../entity/withdraw';
 import { PayOrderEntity } from '../entity/order';
 import { PayLedgerService } from './ledger';
 import { PayAccountService } from './account';
+import { PayRiskService } from './risk';
 import { ChannelRegistry } from './channel/registry';
 import { PayChannelConfigService } from './channel/config';
 import { genNo, nowStr } from './seq';
@@ -42,6 +43,9 @@ export class PayWithdrawService extends BaseService {
   accountService: PayAccountService;
 
   @Inject()
+  riskService: PayRiskService;
+
+  @Inject()
   registry: ChannelRegistry;
 
   @Inject()
@@ -66,6 +70,21 @@ export class PayWithdrawService extends BaseService {
     const total = amount + fee;
 
     const orderNo = genNo('W');
+    // 交易链路风控：命中黑名单/超单笔限额=拦截(1)；日/月累计超限=复核(2)
+    const risk = await this.riskService.checkRisk({
+      merchantId: input.merchantId,
+      orderNo,
+      amount: amount.toString(),
+      currency,
+      kycLevel: input.kycLevel,
+    });
+    if (risk.action === 1) {
+      throw new CoolCommException(
+        `风控拦截：${(risk.reasons || []).join('；')}`
+      );
+    }
+    const riskHit = risk.hit ? 1 : 0;
+
     const order = await this.orderRepo.save({
       orderNo,
       bizNo: input.requestNo,
@@ -82,12 +101,15 @@ export class PayWithdrawService extends BaseService {
     const manualThreshold = BigInt(
       this.payConfig?.withdraw?.manualReviewMinor || '100000'
     );
-    const needReview = amount >= manualThreshold || (input.riskHit || 0) === 1;
+    const needReview =
+      amount >= manualThreshold ||
+      risk.action === 2 ||
+      (input.riskHit || 0) === 1;
     const withdraw = await this.withdrawRepo.save({
       orderId: order.id,
       merchantId: input.merchantId,
       kycLevel: input.kycLevel || 0,
-      riskHit: input.riskHit || 0,
+      riskHit,
       reviewStatus: needReview ? 1 : 2,
       reviewTime: needReview ? null : nowStr(),
       amount: amount.toString(),

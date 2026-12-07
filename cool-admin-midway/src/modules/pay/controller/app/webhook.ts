@@ -18,12 +18,13 @@ import { PayDepositService } from '../../service/deposit';
 import { PayWithdrawService } from '../../service/withdraw';
 import { CryptoUtil } from '../../service/crypto';
 import { nowStr } from '../../service/seq';
+import { PayRawBodyMiddleware } from '../../middleware/raw-body';
 
 /**
  * 渠道回调（去重 + 验签 + 归一处理；以主动查单为准）
  */
 @Provide()
-@CoolController({ api: [] })
+@CoolController({ api: [] }, { middleware: [PayRawBodyMiddleware] })
 export class AppPayWebhookController extends BaseController {
   @InjectEntityModel(PayWebhookEntity)
   webhookRepo: Repository<PayWebhookEntity>;
@@ -52,8 +53,11 @@ export class AppPayWebhookController extends BaseController {
   @CoolTag(TagTypes.IGNORE_TOKEN)
   @Post('/:channelCode', { summary: '渠道异步回调' })
   async notify(@Param('channelCode') channelCode: string, @Body() body: any) {
-    const rawBody =
-      (this.ctx.request as any).rawBody || JSON.stringify(body || {});
+    // 失败关闭：验签必须基于原始报文；拿不到原文直接拒绝，不用 JSON.stringify 重建
+    const rawBody = (this.ctx.request as any).rawBody;
+    if (rawBody === undefined || rawBody === null) {
+      throw new CoolCommException('缺少原始请求报文，无法验签', 401);
+    }
     const cfg = await this.channelConfig.byCode(channelCode);
     const adapter = this.registry.get(channelCode);
 

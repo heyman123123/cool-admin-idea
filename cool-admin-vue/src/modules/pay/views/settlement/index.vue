@@ -3,6 +3,7 @@
 		<cl-row>
 			<cl-refresh-btn />
 			<el-button type="primary" @click="createVisible = true">生成结算单</el-button>
+			<el-button :loading="exporting" @click="doExport">导出结算单</el-button>
 			<cl-flex1 />
 			<cl-search-key placeholder="搜索结算单号/收款方" />
 		</cl-row>
@@ -60,6 +61,7 @@ const Crud = useCrud({ service: payApi.settlement }, app => app.refresh());
 
 const createVisible = ref(false);
 const saving = ref(false);
+const exporting = ref(false);
 const createForm = reactive<any>({
 	receiverId: '',
 	receiverName: '',
@@ -137,6 +139,67 @@ async function doCreate() {
 		ElMessage.error(err?.message || '生成失败');
 	} finally {
 		saving.value = false;
+	}
+}
+
+async function doExport() {
+	exporting.value = true;
+	try {
+		const res: any = await payApi.settlement.request({
+			url: '/export',
+			method: 'get',
+			params: {}
+		});
+		const rows: any[] = res?.rows || res || [];
+		if (!rows.length) return ElMessage.warning('暂无可导出的结算单');
+		const head = [
+			'结算单号',
+			'收款方ID',
+			'收款方',
+			'币种',
+			'应收',
+			'已结',
+			'待结',
+			'手续费',
+			'状态',
+			'账期开始',
+			'账期结束'
+		];
+		const lines = [head.join(',')];
+		for (const r of rows) {
+			const status = (settlementStatus as any)[r.status]?.label || r.status;
+			lines.push(
+				[
+					r.settlementNo,
+					r.receiverId,
+					r.receiverName,
+					r.currency,
+					r.receivable,
+					r.settled,
+					r.pending,
+					r.fee,
+					status,
+					r.periodStart,
+					r.periodEnd
+				]
+					.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`)
+					.join(',')
+			);
+		}
+		const blob = new Blob(['\uFEFF' + lines.join('\n')], {
+			type: 'text/csv;charset=utf-8'
+		});
+		const url = URL.createObjectURL(blob);
+		const a = document.createElement('a');
+		a.href = url;
+		a.download = `结算单_${new Date().toISOString().slice(0, 10)}.csv`;
+		a.click();
+		URL.revokeObjectURL(url);
+		ElMessage.success('已导出');
+	} catch (err: any) {
+		ElMessage.error(err?.message || '导出失败');
+	} finally {
+		exporting.value = false;
 	}
 }
 </script>

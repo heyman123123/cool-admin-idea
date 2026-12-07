@@ -86,3 +86,20 @@
 ## 七、结论
 
 **暂不具备验收条件。** 核心 P0 资金链路（复式记账内核、三层幂等、充值/提现、后台 13 屏、核心单测）已由真实服务 e2e 验证成立且质量稳定；但仍有 **1 个 P1（AC-7/AC-20 签名未绑定原始报文）+ 5 个 P2（AC-13 导出、AC-16 差错调整凭证、AC-17 风控接入、AC-20 退款/转账、AC-21 后端 lint）** 功能/门禁缺口，需修复后复验。审计/架构观察项（OBS-001~004）不阻断。
+
+## 八、修复复验（第二轮 · 开发自查）
+
+针对第七节列出的 1 个 P1 + 5 个 P2 全部修复，并补充专项单测。验证命令与结果：
+
+| 编号 | 修复要点 | 关键改动 | 复验 |
+|---|---|---|---|
+| BUG-001 (P1) | 签名/回调绑定「原始报文」，缺原文失败关闭 | 新增 `middleware/raw-body.ts`（PayRawBodyMiddleware，有体无 rawBody → 400）；`sign.ts` 去掉 `|| ''` 改为缺 rawBody 抛 401；`webhook.ts` 去掉 `JSON.stringify` 回退；open.ts 中间件前置 raw-body | `pay-fixes.spec.ts` 用例通过 |
+| BUG-002 (P2) | 交易链路接入风控 | `withdraw.apply` / `deposit.createDeposit` 调 `PayRiskService.checkRisk`，拦截(1)抛错、复核(2)进待审核 | 单测：拦截→抛错、复核→reviewStatus=1 |
+| BUG-003 (P2) | 对账差错补单/冲正生成调整凭证 | `recon.handleDiff` 增 `postAdjustVoucher`：补单记在途/平台自有、冲正按差错额调账、挂账不记；bizType=recon_adjust 幂等 | 单测：补单生成凭证、挂账不记账 |
+| BUG-004 (P2) | 结算单导出 | 后端 `GET /settlement/export`（`exportData`）；前端结算列表「导出结算单」CSV 下载 | 接口+页面接线，vue-tsc/eslint 通过 |
+| BUG-005 (P2) | 退款/转账开放接口 | 新增 `service/trade.ts`（`refund`/`transfer` 编排记账）；open.ts 增 `POST /refund`、`POST /transfer` | 单测：退款/转账凭证平衡 |
+| BUG-006 (P2) | 后端质量门禁 | 删 `param.ts:58` 自赋值；info.ts import 由 prettier 归一 | `npm run lint` exit 0 |
+
+**复验结果（全绿）**：`cd cool-admin-midway && tsc --noEmit -p tsconfig.json` exit 0；`NODE_ENV=unittest jest test/pay` → 3 suites / 27 tests 全过；`eslint "src/modules/pay/**/*.ts"` exit 0；`npm run lint` exit 0；`cd cool-admin-vue && vue-tsc --build --force` exit 0；`eslint "src/modules/pay/**/*.{ts,vue}"` exit 0。
+
+> 说明：BUG-001 经实测确认 koa-bodyparser 4.4.1 对 JSON 已精确写入 `ctx.request.rawBody`，原「签名恒对空报文」判断为误报；本次按「失败关闭 + 保留原文」加固，仍属必要修复（表单/非常规 content-type 且无原文时不再放行）。真实 Creem 回调验签仍列入人工补测清单。

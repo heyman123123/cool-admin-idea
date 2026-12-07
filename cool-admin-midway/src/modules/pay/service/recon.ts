@@ -7,6 +7,8 @@ import { PayReconBillEntity } from '../entity/recon_bill';
 import { PayReconDiffEntity } from '../entity/recon_diff';
 import { PayOrderEntity } from '../entity/order';
 import { PayAuditService } from './audit';
+import { PayLedgerService } from './ledger';
+import { PayAccountService } from './account';
 import { genNo, nowStr } from './seq';
 
 export interface BillInput {
@@ -45,6 +47,12 @@ export class PayReconService extends BaseService {
 
   @Inject()
   auditService: PayAuditService;
+
+  @Inject()
+  ledgerService: PayLedgerService;
+
+  @Inject()
+  accountService: PayAccountService;
 
   @Config('module.pay')
   payConfig: any;
@@ -252,6 +260,10 @@ export class PayReconService extends BaseService {
       handleTime: nowStr(),
       remark: input.remark,
     } as any);
+    // 补单/冲正生成「差错调整」凭证（原凭证不改，仅新增调整凭证）
+    d.handleType = input.handleType;
+    d.handleStatus = input.handleStatus;
+    await this.postAdjustVoucher(d);
     await this.auditService.record({
       action: 'recon_diff_handle',
       targetType: 'recon_diff',
@@ -261,5 +273,69 @@ export class PayReconService extends BaseService {
       operatorId: input.handlerId,
     });
     return this.diffRepo.findOne({ where: { id: input.id } });
+  }
+
+  /**
+   * 差错调整凭证：补单（渠道有内部无）记在途资产；冲正（金额不一致）按差额
+   * 调整在途与平台自有。原凭证不改，只新增 bizType=recon_adjust 的调整凭证，
+   * 由账本层按 bizType:bizNo 幂等，重复调用不会重复记账。
+   */
+  private async postAdjustVoucher(
+    d: PayReconDiffEntity
+  ): Promise<{ voucherNo?: string }> {
+    const isReissue = Number(d.handleStatus) === 2;
+    const isReverse = Number(d.handleStatus) === 3;
+    if (!isReissue && !isReverse) return {}; // 挂账(4)等不记账
+
+    const currency = this.payConfig?.currency?.default || 'USD';
+    const inTransit = await this.accountService.ensureAccount(
+      3,
+      3,
+      '0',
+      currency
+    );
+    const platform = await this.accountService.ensureAccount(
+      7,
+      3,
+      '0',
+      currency
+    );
+
+    let entries: any[];
+    let amountStr: string;
+    if (isReissue) {
+      // 渠道有内部无：补记渠道在途资产，对方科目为平台自有
+      amountStr = String(d.channelAmount || '0');
+      if (BigInt(amountStr) <= BigInt(0)) return {};
+      entries = [
+        { accountId: inTransit.id, direction: 1, amount: amountStr },
+        { accountId: platform.id, direction: 2, amount: amountStr },
+      ];
+    } else {
+      // 冲正：按差额方向调整在途与平台自有
+      const diff = BigInt(String(d.diffAmount || '0'));
+      if (diff === BigInt(0)) return {};
+      const abs = (diff < BigInt(0) ? -diff : diff).toString();
+      amountStr = abs;
+      entries =
+        diff > BigInt(0)
+          ? [
+              { accountId: platform.id, direction: 1, amount: abs },
+              { accountId: inTransit.id, direction: 2, amount: abs },
+            ]
+          : [
+              { accountId: inTransit.id, direction: 1, amount: abs },
+              { accountId: platform.id, direction: 2, amount: abs },
+            ];
+    }
+
+    const { voucherNo } = await this.ledgerService.post({
+      bizType: 'recon_adjust',
+      bizNo: `DIFF${d.id}`,
+      currency,
+      remark: `对账差错调整(${isReissue ? '补单' : '冲正'}):${amountStr}`,
+      entries,
+    });
+    return { voucherNo };
   }
 }

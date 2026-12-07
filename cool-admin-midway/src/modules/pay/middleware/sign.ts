@@ -47,7 +47,11 @@ export class PaySignMiddleware implements IMiddleware<Context, NextFunction> {
         throw new CoolCommException('重复请求 nonce', 401);
       }
 
-      const rawBody = (ctx.request as any).rawBody || '';
+      // 失败关闭：签名必须绑定原始报文；拿不到原文就拒绝，绝不用空串/重建报文签名
+      const rawBody = (ctx.request as any).rawBody;
+      if (rawBody === undefined || rawBody === null) {
+        throw new CoolCommException('缺少原始请求报文，无法验签', 401);
+      }
       const canonical = `${ctx.method}\n${ctx.path}\n${ts}\n${nonce}\n${rawBody}`;
       const expect = CryptoUtil.hmacSha256(rec.secretHash, canonical);
       if (!CryptoUtil.safeEqual(expect, String(sign))) {

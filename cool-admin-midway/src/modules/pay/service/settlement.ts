@@ -155,4 +155,25 @@ export class PaySettlementService extends BaseService {
   async listItems(id: number) {
     return this.itemRepo.find({ where: { settlementId: id } });
   }
+
+  /** 结算单导出：按收款方与账期拉取结算单，供管理端导出 CSV */
+  async exportData(query: {
+    receiverId?: string;
+    periodStart?: string;
+    periodEnd?: string;
+    currency?: string;
+  }): Promise<PaySettlementEntity[]> {
+    const where: any = {};
+    if (query.receiverId) where.receiverId = query.receiverId;
+    if (query.currency) where.currency = query.currency;
+    const rows = await this.settlementRepo.find({
+      where,
+      order: { id: 'DESC' },
+    });
+    return rows.filter(
+      r =>
+        (!query.periodStart || String(r.periodStart) >= query.periodStart) &&
+        (!query.periodEnd || String(r.periodEnd) <= query.periodEnd)
+    );
+  }
 }

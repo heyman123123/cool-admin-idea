@@ -6,6 +6,7 @@ import { Config } from '@midwayjs/core';
 import { PayOrderEntity } from '../entity/order';
 import { PayLedgerService } from './ledger';
 import { PayAccountService } from './account';
+import { PayRiskService } from './risk';
 import { ChannelRegistry } from './channel/registry';
 import { PayChannelConfigService } from './channel/config';
 import { calcFee } from './money';
@@ -38,6 +39,9 @@ export class PayDepositService extends BaseService {
   accountService: PayAccountService;
 
   @Inject()
+  riskService: PayRiskService;
+
+  @Inject()
   registry: ChannelRegistry;
 
   @Inject()
@@ -55,6 +59,17 @@ export class PayDepositService extends BaseService {
 
     const currency =
       input.currency || this.payConfig?.currency?.default || 'USD';
+    // 交易链路风控：命中黑名单/超单笔限额=拦截(1) 直接拒绝
+    const risk = await this.riskService.checkRisk({
+      merchantId: input.merchantId,
+      amount: String(input.amount),
+      currency,
+    });
+    if (risk.action === 1) {
+      throw new CoolCommException(
+        `风控拦截：${(risk.reasons || []).join('；')}`
+      );
+    }
     const channels = (await this.channelConfig.listEnabled()).filter(
       c => !c.supportCurrency || c.supportCurrency.includes(currency)
     );

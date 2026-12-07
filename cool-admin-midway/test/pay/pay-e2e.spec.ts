@@ -37,10 +37,16 @@ function bootstrap() {
   (ledgerSvc as any).idemService = idemSvc;
   (ledgerSvc as any).getOrmManager = () => env.ds;
 
+  // 风控替身：默认放行（风控接入的专门断言见 pay-fixes.spec.ts）
+  const riskStub = {
+    checkRisk: async () => ({ hit: false, action: 3, reasons: [] })
+  };
+
   const depositSvc = new PayDepositService();
   (depositSvc as any).orderRepo = env.repo(PayOrderEntity);
   (depositSvc as any).ledgerService = ledgerSvc;
   (depositSvc as any).accountService = accountSvc;
+  (depositSvc as any).riskService = riskStub;
   (depositSvc as any).payConfig = payConfig;
 
   const withdrawSvc = new PayWithdrawService();
@@ -48,6 +54,7 @@ function bootstrap() {
   (withdrawSvc as any).orderRepo = env.repo(PayOrderEntity);
   (withdrawSvc as any).ledgerService = ledgerSvc;
   (withdrawSvc as any).accountService = accountSvc;
+  (withdrawSvc as any).riskService = riskStub;
   (withdrawSvc as any).payConfig = payConfig;
 
   const accByType = (t: number) =>

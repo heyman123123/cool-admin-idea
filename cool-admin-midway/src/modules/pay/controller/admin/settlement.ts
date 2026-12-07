@@ -53,4 +53,20 @@ export class AdminPaySettlementController extends BaseController {
   async items(@Query('id') id: number) {
     return this.ok(await this.settlementService.listItems(Number(id)));
   }
+
+  @Get('/export', { summary: '导出结算单（按商户与周期）' })
+  async exportData(
+    @Query('receiverId') receiverId?: string,
+    @Query('periodStart') periodStart?: string,
+    @Query('periodEnd') periodEnd?: string,
+    @Query('currency') currency?: string
+  ) {
+    const rows = await this.settlementService.exportData({
+      receiverId,
+      periodStart,
+      periodEnd,
+      currency,
+    });
+    return this.ok({ rows, total: rows.length });
+  }
 }
