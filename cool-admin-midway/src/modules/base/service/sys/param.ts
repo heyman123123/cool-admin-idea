@@ -55,7 +55,7 @@ export class BaseSysParamService extends BaseService {
     try {
       info.data = JSON.parse(info.data.replace(/{/g, '[').replace(/}/g, ']'));
     } catch (error) {
-      info.data = info.data;
+      // 解析失败时保留原始 data，忽略异常
     }
     return info;
   }

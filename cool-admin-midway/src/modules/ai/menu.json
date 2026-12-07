@@ -1,0 +1,641 @@
+[
+  {
+    "name": "AI 中台",
+    "router": "/ai",
+    "perms": null,
+    "type": 0,
+    "icon": "icon-activity",
+    "orderNum": 3,
+    "viewPath": null,
+    "keepAlive": true,
+    "isShow": true,
+    "childMenus": [
+      {
+        "name": "概览",
+        "router": null,
+        "perms": null,
+        "type": 0,
+        "icon": "icon-monitor",
+        "orderNum": 1,
+        "viewPath": null,
+        "keepAlive": false,
+        "isShow": true,
+        "childMenus": [
+          {
+            "name": "概览大盘",
+            "router": "/ai/dashboard",
+            "perms": null,
+            "type": 1,
+            "icon": "icon-monitor",
+            "orderNum": 1,
+            "viewPath": "modules/ai/views/dashboard.vue",
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": [
+              {
+                "name": "查询",
+                "router": null,
+                "perms": "ai:dashboard:overview",
+                "type": 2,
+                "icon": null,
+                "orderNum": 1,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "接入管理",
+        "router": null,
+        "perms": null,
+        "type": 0,
+        "icon": "icon-set",
+        "orderNum": 2,
+        "viewPath": null,
+        "keepAlive": false,
+        "isShow": true,
+        "childMenus": [
+          {
+            "name": "厂商管理",
+            "router": "/ai/provider",
+            "perms": null,
+            "type": 1,
+            "icon": "icon-goods",
+            "orderNum": 1,
+            "viewPath": "modules/ai/views/provider.vue",
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": [
+              {
+                "name": "新增",
+                "router": null,
+                "perms": "ai:provider:add",
+                "type": 2,
+                "icon": null,
+                "orderNum": 1,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "删除",
+                "router": null,
+                "perms": "ai:provider:delete",
+                "type": 2,
+                "icon": null,
+                "orderNum": 2,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "修改",
+                "router": null,
+                "perms": "ai:provider:update",
+                "type": 2,
+                "icon": null,
+                "orderNum": 3,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "查询",
+                "router": null,
+                "perms": "ai:provider:page,ai:provider:list,ai:provider:info",
+                "type": 2,
+                "icon": null,
+                "orderNum": 4,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              }
+            ]
+          },
+          {
+            "name": "渠道管理",
+            "router": "/ai/channel",
+            "perms": null,
+            "type": 1,
+            "icon": "icon-link",
+            "orderNum": 2,
+            "viewPath": "modules/ai/views/channel.vue",
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": [
+              {
+                "name": "新增",
+                "router": null,
+                "perms": "ai:channel:add",
+                "type": 2,
+                "icon": null,
+                "orderNum": 1,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "删除",
+                "router": null,
+                "perms": "ai:channel:delete",
+                "type": 2,
+                "icon": null,
+                "orderNum": 2,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "修改",
+                "router": null,
+                "perms": "ai:channel:update",
+                "type": 2,
+                "icon": null,
+                "orderNum": 3,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "测试连通",
+                "router": null,
+                "perms": "ai:channel:test",
+                "type": 2,
+                "icon": null,
+                "orderNum": 4,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "启停",
+                "router": null,
+                "perms": "ai:channel:setStatus",
+                "type": 2,
+                "icon": null,
+                "orderNum": 5,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "查询",
+                "router": null,
+                "perms": "ai:channel:page,ai:channel:list,ai:channel:info",
+                "type": 2,
+                "icon": null,
+                "orderNum": 6,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              }
+            ]
+          },
+          {
+            "name": "模型管理",
+            "router": "/ai/model",
+            "perms": null,
+            "type": 1,
+            "icon": "icon-dict",
+            "orderNum": 3,
+            "viewPath": "modules/ai/views/model.vue",
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": [
+              {
+                "name": "新增",
+                "router": null,
+                "perms": "ai:model:add",
+                "type": 2,
+                "icon": null,
+                "orderNum": 1,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "删除",
+                "router": null,
+                "perms": "ai:model:delete",
+                "type": 2,
+                "icon": null,
+                "orderNum": 2,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "修改",
+                "router": null,
+                "perms": "ai:model:update",
+                "type": 2,
+                "icon": null,
+                "orderNum": 3,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "查询",
+                "router": null,
+                "perms": "ai:model:page,ai:model:list,ai:model:info",
+                "type": 2,
+                "icon": null,
+                "orderNum": 4,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              }
+            ]
+          },
+          {
+            "name": "路由策略",
+            "router": "/ai/route",
+            "perms": null,
+            "type": 1,
+            "icon": "icon-data",
+            "orderNum": 4,
+            "viewPath": "modules/ai/views/route.vue",
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": [
+              {
+                "name": "新增",
+                "router": null,
+                "perms": "ai:route:add",
+                "type": 2,
+                "icon": null,
+                "orderNum": 1,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "删除",
+                "router": null,
+                "perms": "ai:route:delete",
+                "type": 2,
+                "icon": null,
+                "orderNum": 2,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "修改",
+                "router": null,
+                "perms": "ai:route:update",
+                "type": 2,
+                "icon": null,
+                "orderNum": 3,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "路由预览",
+                "router": null,
+                "perms": "ai:route:preview",
+                "type": 2,
+                "icon": null,
+                "orderNum": 4,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "查询",
+                "router": null,
+                "perms": "ai:route:page,ai:route:list,ai:route:info",
+                "type": 2,
+                "icon": null,
+                "orderNum": 5,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "组织与密钥",
+        "router": null,
+        "perms": null,
+        "type": 0,
+        "icon": "icon-auth",
+        "orderNum": 3,
+        "viewPath": null,
+        "keepAlive": false,
+        "isShow": true,
+        "childMenus": [
+          {
+            "name": "团队管理",
+            "router": "/ai/team",
+            "perms": null,
+            "type": 1,
+            "icon": "icon-dept",
+            "orderNum": 1,
+            "viewPath": "modules/ai/views/team.vue",
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": [
+              {
+                "name": "新增",
+                "router": null,
+                "perms": "ai:team:add",
+                "type": 2,
+                "icon": null,
+                "orderNum": 1,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "删除",
+                "router": null,
+                "perms": "ai:team:delete",
+                "type": 2,
+                "icon": null,
+                "orderNum": 2,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "修改",
+                "router": null,
+                "perms": "ai:team:update",
+                "type": 2,
+                "icon": null,
+                "orderNum": 3,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "查询",
+                "router": null,
+                "perms": "ai:team:page,ai:team:list,ai:team:info",
+                "type": 2,
+                "icon": null,
+                "orderNum": 4,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              }
+            ]
+          },
+          {
+            "name": "成员管理",
+            "router": "/ai/member",
+            "perms": null,
+            "type": 1,
+            "icon": "icon-user",
+            "orderNum": 2,
+            "viewPath": "modules/ai/views/member.vue",
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": [
+              {
+                "name": "新增",
+                "router": null,
+                "perms": "ai:member:add",
+                "type": 2,
+                "icon": null,
+                "orderNum": 1,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "删除",
+                "router": null,
+                "perms": "ai:member:delete",
+                "type": 2,
+                "icon": null,
+                "orderNum": 2,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "修改",
+                "router": null,
+                "perms": "ai:member:update",
+                "type": 2,
+                "icon": null,
+                "orderNum": 3,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "查询",
+                "router": null,
+                "perms": "ai:member:page,ai:member:list,ai:member:info",
+                "type": 2,
+                "icon": null,
+                "orderNum": 4,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              }
+            ]
+          },
+          {
+            "name": "平台密钥",
+            "router": "/ai/apikey",
+            "perms": null,
+            "type": 1,
+            "icon": "icon-params",
+            "orderNum": 3,
+            "viewPath": "modules/ai/views/apikey.vue",
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": [
+              {
+                "name": "新增",
+                "router": null,
+                "perms": "ai:apikey:add",
+                "type": 2,
+                "icon": null,
+                "orderNum": 1,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "删除",
+                "router": null,
+                "perms": "ai:apikey:delete",
+                "type": 2,
+                "icon": null,
+                "orderNum": 2,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "修改",
+                "router": null,
+                "perms": "ai:apikey:update",
+                "type": 2,
+                "icon": null,
+                "orderNum": 3,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "生成 Key",
+                "router": null,
+                "perms": "ai:apikey:create",
+                "type": 2,
+                "icon": null,
+                "orderNum": 4,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "重新生成",
+                "router": null,
+                "perms": "ai:apikey:regenerate",
+                "type": 2,
+                "icon": null,
+                "orderNum": 5,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "启停",
+                "router": null,
+                "perms": "ai:apikey:setStatus",
+                "type": 2,
+                "icon": null,
+                "orderNum": 6,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              },
+              {
+                "name": "查询",
+                "router": null,
+                "perms": "ai:apikey:page,ai:apikey:list,ai:apikey:info",
+                "type": 2,
+                "icon": null,
+                "orderNum": 7,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "监控",
+        "router": null,
+        "perms": null,
+        "type": 0,
+        "icon": "icon-log",
+        "orderNum": 4,
+        "viewPath": null,
+        "keepAlive": false,
+        "isShow": true,
+        "childMenus": [
+          {
+            "name": "调用日志",
+            "router": "/ai/log",
+            "perms": null,
+            "type": 1,
+            "icon": "icon-list",
+            "orderNum": 1,
+            "viewPath": "modules/ai/views/log.vue",
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": [
+              {
+                "name": "查询",
+                "router": null,
+                "perms": "ai:log:page,ai:log:list,ai:log:info",
+                "type": 2,
+                "icon": null,
+                "orderNum": 1,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              }
+            ]
+          },
+          {
+            "name": "用量报表",
+            "router": "/ai/report",
+            "perms": null,
+            "type": 1,
+            "icon": "icon-data",
+            "orderNum": 2,
+            "viewPath": "modules/ai/views/report.vue",
+            "keepAlive": true,
+            "isShow": true,
+            "childMenus": [
+              {
+                "name": "查询",
+                "router": null,
+                "perms": "ai:report:usage",
+                "type": 2,
+                "icon": null,
+                "orderNum": 1,
+                "viewPath": null,
+                "keepAlive": false,
+                "isShow": true,
+                "childMenus": []
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]
