@@ -6,16 +6,11 @@ import * as moment from 'moment';
 import { AiUsageLogEntity } from '../entity/usage_log';
 import { AiTeamEntity } from '../entity/team';
 import { AiMemberEntity } from '../entity/member';
-
-/**
- * 数据可见范围
- * all=全量；team=本团队；member=本人；none=无数据
- */
-type DataScope =
-  | { type: 'all' }
-  | { type: 'team'; ids: number[] }
-  | { type: 'member'; ids: number[] }
-  | { type: 'none' };
+import {
+  DataScope,
+  getScope as resolveDataScope,
+  applyScope,
+} from './data-scope';
 
 /**
  * AI 用量服务
@@ -131,53 +126,17 @@ export class AiUsageService extends BaseService {
   }
 
   /**
-   * 数据可见范围：超管/接入管理员全量；团队负责人本团队；普通成员本人
+   * 数据可见范围：薄委托公共模块（行为零变化）
    */
   async getScope(): Promise<DataScope> {
-    const admin = this.ctx?.admin;
-    if (!admin) {
-      return { type: 'all' };
-    }
-    if (admin.username === 'admin') {
-      return { type: 'all' };
-    }
-    const userId = admin.userId;
-    if (!userId) {
-      return { type: 'none' };
-    }
-    const teams = await this.teamEntity.find({
-      where: { leaderUserId: userId },
-      select: ['id'],
-    });
-    if (teams.length) {
-      return { type: 'team', ids: teams.map(e => e.id) };
-    }
-    const members = await this.memberEntity.find({
-      where: { userId },
-      select: ['id'],
-    });
-    if (members.length) {
-      return { type: 'member', ids: members.map(e => e.id) };
-    }
-    // 其余后台登录用户（接入管理员）→ 全量
-    return { type: 'all' };
+    return resolveDataScope(this.ctx, this.teamEntity, this.memberEntity);
   }
 
   /**
-   * 把数据范围条件拼到 QueryBuilder
+   * 把数据范围条件拼到 QueryBuilder：薄委托公共模块
    */
   applyScopeToQueryBuilder(qb: any, scope: DataScope): void {
-    if (scope.type === 'team') {
-      qb.andWhere('a.teamId IN (:...teamIds)', {
-        teamIds: scope.ids.length ? scope.ids : [-1],
-      });
-    } else if (scope.type === 'member') {
-      qb.andWhere('a.memberId IN (:...memberIds)', {
-        memberIds: scope.ids.length ? scope.ids : [-1],
-      });
-    } else if (scope.type === 'none') {
-      qb.andWhere('1 = 0');
-    }
+    return applyScope(qb, scope);
   }
 
   /**

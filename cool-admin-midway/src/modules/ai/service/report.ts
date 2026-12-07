@@ -5,15 +5,7 @@ import { Repository } from 'typeorm';
 import * as moment from 'moment';
 import { AiTeamEntity } from '../entity/team';
 import { AiMemberEntity } from '../entity/member';
-
-/**
- * 数据可见范围（与 usage 服务一致）
- */
-type DataScope =
-  | { type: 'all' }
-  | { type: 'team'; ids: number[] }
-  | { type: 'member'; ids: number[] }
-  | { type: 'none' };
+import { DataScope, getScope as resolveDataScope } from './data-scope';
 
 /**
  * 报表维度定义（白名单，杜绝 SQL 注入）
@@ -320,35 +312,10 @@ export class AiReportService extends BaseService {
   }
 
   /**
-   * 数据可见范围：超管/接入管理员全量；团队负责人本团队；普通成员本人
+   * 数据可见范围：薄委托公共模块（与 usage 一致）
    */
   private async getScope(): Promise<DataScope> {
-    const admin = this.ctx?.admin;
-    if (!admin) {
-      return { type: 'all' };
-    }
-    if (admin.username === 'admin') {
-      return { type: 'all' };
-    }
-    const userId = admin.userId;
-    if (!userId) {
-      return { type: 'none' };
-    }
-    const teams = await this.teamEntity.find({
-      where: { leaderUserId: userId },
-      select: ['id'],
-    });
-    if (teams.length) {
-      return { type: 'team', ids: teams.map(e => e.id) };
-    }
-    const members = await this.memberEntity.find({
-      where: { userId },
-      select: ['id'],
-    });
-    if (members.length) {
-      return { type: 'member', ids: members.map(e => e.id) };
-    }
-    return { type: 'all' };
+    return resolveDataScope(this.ctx, this.teamEntity, this.memberEntity);
   }
 
   /**

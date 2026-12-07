@@ -1,0 +1,7 @@
+{
+  "reqId": "req-6",
+  "runId": "tf-mxdby2f0-te2b7i",
+  "title": "修复 AI 中台模块验收中的架构返工项 ARCH-1：数据权限的 getScope() 在 service/usage.ts 与 service/report.",
+  "mode": "tech",
+  "createdAt": 1796651552708
+}
