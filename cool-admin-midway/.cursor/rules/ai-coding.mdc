@@ -1,0 +1,52 @@
+---
+description: AI 编码与模块化快速开发流程（新增业务模块时参考）
+globs: 
+---
+# AI 编码 / 模块化快速开发
+
+参考官方文档：https://node.cool-admin.com/src/guide/ai.html
+
+## 总原则
+
+- 一次只生成 / 推进**一个**模块，不要一次让 AI 生成整个系统。
+- 先生成基础代码（Entity → Controller），再人工或 AI 精修。
+- AI 结果不一定全对，小报错手改即可，大部分结构是对的。
+
+## 三种方式
+
+### 1. 全自动（官网）
+登录 https://cool-js.com/ai/code ，从 Api 接口一键生成到前端页面。
+
+### 2. 半自动（日常推荐）
+
+1. 建 `entity/<表名>.ts`（继承 `../../base/entity/base`，字段带 `comment` / `dict`）。
+2. 建 `controller/admin/<名>.ts`：
+   ```ts
+   @CoolController({
+     api: ['add', 'delete', 'update', 'info', 'list', 'page'],
+     entity: XxxEntity,
+   })
+   export class AdminXxxController extends BaseController {}
+   ```
+3. 进后台「系统管理 → 菜单管理 → 快速创建」，选后端实体，自动生成前端 CRUD 页面（大模型自动选 UI 组件）。
+4. 精修页面与接口。
+
+### 3. Cursor
+用 Composer 的 **agent 模式**，按需求描述生成；本仓 `.cursorrules` + `.cursor/rules` 会自动带上下文。多轮迭代，需求写清楚。
+
+## 新建模块检查表
+
+- [ ] `modules/<name>/config.ts`（`name`、`description` 必填）
+- [ ] `entity/<表名>.ts`：`@Entity('模块_表')`，继承 `BaseEntity`，无外键
+- [ ] `controller/admin/<名>.ts`：`@CoolController`，关联查询写 `pageQueryOp`（多表必写 `select`）
+- [ ] 需要业务逻辑 → `service/<名>.ts` 继承 `BaseService`
+- [ ] 需要初始化数据 → `db.json`；需要菜单 → `menu.json`
+- [ ] `npm run lint` 通过，`npm run dev` 无建表报错
+
+## 字段与命名速查
+
+- 字段驼峰：`studentNo`。
+- 表名：`模块_业务`，如 `student_info`。
+- 文件名简洁下划线：`info.ts` 而非 `student_info.ts`。
+- 接口单层驼峰：`/studentDetail`。
+- 可选项：`@Column({ comment: '状态', dict: ['禁用','启用'], default: 1 })`。
