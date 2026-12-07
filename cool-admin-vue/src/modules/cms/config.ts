@@ -1,0 +1,33 @@
+import { type ModuleConfig } from '/@/cool';
+
+export default (): ModuleConfig => {
+	return {
+		views: [
+			{
+				meta: { label: '站点管理' },
+				path: '/cms/site',
+				component: () => import('./views/site.vue')
+			},
+			{
+				meta: { label: '栏目管理' },
+				path: '/cms/channel',
+				component: () => import('./views/channel.vue')
+			},
+			{
+				meta: { label: '内容模型' },
+				path: '/cms/model',
+				component: () => import('./views/model.vue')
+			},
+			{
+				meta: { label: '文章管理' },
+				path: '/cms/article',
+				component: () => import('./views/article.vue')
+			},
+			{
+				meta: { label: '站点用户' },
+				path: '/cms/site-user',
+				component: () => import('./views/site-user.vue')
+			}
+		]
+	};
+};

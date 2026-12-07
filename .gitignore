@@ -1,1 +1,33 @@
-docker-data
+# 依赖
+node_modules
+**/node_modules
+node_modules/
+.pnpm-store/
+
+# 环境变量
+.env
+.env.local
+.env.*.local
+
+# 日志与运行期临时数据（TeamFlow 由 host 归档，不入库）
+logs/
+*.log
+
+# 本地数据 / 缓存
+docker-data/
+cache/
+run/
+coverage/
+
+# 前端构建产物（esp.d.ts 等由后端 eps 生成）
+cool-admin-vue/build/
+cool-admin-vue/dist/
+cool-admin-midway/dist/
+
+# 编辑器与系统
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.sw?
+*.tsbuildinfo
