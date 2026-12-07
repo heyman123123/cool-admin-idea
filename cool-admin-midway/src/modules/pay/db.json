@@ -1,0 +1,52 @@
+{
+  "pay_currency": [
+    {
+      "code": "USD",
+      "name": "美元",
+      "decimals": 2,
+      "status": 1,
+      "remark": "默认本币"
+    }
+  ],
+  "pay_channel": [
+    {
+      "code": "creem",
+      "name": "Creem",
+      "type": 1,
+      "status": 1,
+      "priority": 1,
+      "extraConfig": "{\"baseUrl\":\"https://api.creem.io\",\"merchantId\":\"\",\"feeConfig\":{\"rateBp\":300},\"revenueSplit\":false}",
+      "secretConfig": "",
+      "remark": "Creem 托管收单渠道样例，请在渠道管理页配置密钥"
+    }
+  ],
+  "pay_risk_rule": [
+    {
+      "kycLevel": 0,
+      "currency": "USD",
+      "singleLimit": "100000",
+      "dailyLimit": "500000",
+      "monthLimit": "5000000",
+      "status": 1,
+      "remark": "KYC0 默认限额（USD，最小单位分）"
+    },
+    {
+      "kycLevel": 1,
+      "currency": "USD",
+      "singleLimit": "500000",
+      "dailyLimit": "2000000",
+      "monthLimit": "20000000",
+      "status": 1,
+      "remark": "KYC1 已认证"
+    },
+    {
+      "kycLevel": 2,
+      "currency": "USD",
+      "singleLimit": "5000000",
+      "dailyLimit": "20000000",
+      "monthLimit": "200000000",
+      "status": 1,
+      "remark": "KYC2 企业认证"
+    }
+  ]
+}

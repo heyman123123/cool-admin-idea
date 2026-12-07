@@ -1,0 +1,171 @@
+[
+  {
+    "name": "支付中台",
+    "router": "/pay",
+    "perms": null,
+    "type": 0,
+    "icon": "icon-money",
+    "orderNum": 3,
+    "viewPath": null,
+    "keepAlive": true,
+    "isShow": true,
+    "childMenus": [
+      {
+        "name": "支付概览",
+        "router": "/pay/dashboard",
+        "perms": "pay:dashboard:page",
+        "type": 1,
+        "icon": "icon-dashboard",
+        "orderNum": 1,
+        "viewPath": "modules/pay/views/dashboard/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "渠道管理",
+        "router": "/pay/channel",
+        "perms": "pay:channel:page",
+        "type": 1,
+        "icon": "icon-link",
+        "orderNum": 2,
+        "viewPath": "modules/pay/views/channel/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "币种管理",
+        "router": "/pay/currency",
+        "perms": "pay:currency:page",
+        "type": 1,
+        "icon": "icon-coin",
+        "orderNum": 3,
+        "viewPath": "modules/pay/views/currency/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "账户管理",
+        "router": "/pay/account",
+        "perms": "pay:account:page",
+        "type": 1,
+        "icon": "icon-wallet",
+        "orderNum": 4,
+        "viewPath": "modules/pay/views/account/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "订单管理",
+        "router": "/pay/order",
+        "perms": "pay:order:page",
+        "type": 1,
+        "icon": "icon-order",
+        "orderNum": 5,
+        "viewPath": "modules/pay/views/order/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "提现审核",
+        "router": "/pay/withdraw",
+        "perms": "pay:withdraw:page",
+        "type": 1,
+        "icon": "icon-export",
+        "orderNum": 6,
+        "viewPath": "modules/pay/views/withdraw/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "分账规则",
+        "router": "/pay/split-rule",
+        "perms": "pay:split:page",
+        "type": 1,
+        "icon": "icon-share",
+        "orderNum": 7,
+        "viewPath": "modules/pay/views/split-rule/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "结算单",
+        "router": "/pay/settlement",
+        "perms": "pay:settlement:page",
+        "type": 1,
+        "icon": "icon-file",
+        "orderNum": 8,
+        "viewPath": "modules/pay/views/settlement/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "对账批次",
+        "router": "/pay/recon",
+        "perms": "pay:recon:page",
+        "type": 1,
+        "icon": "icon-check",
+        "orderNum": 9,
+        "viewPath": "modules/pay/views/recon/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "差错池",
+        "router": "/pay/recon-diff",
+        "perms": "pay:reconDiff:page",
+        "type": 1,
+        "icon": "icon-warning",
+        "orderNum": 10,
+        "viewPath": "modules/pay/views/recon-diff/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "风控管理",
+        "router": "/pay/risk",
+        "perms": "pay:risk:page",
+        "type": 1,
+        "icon": "icon-safe",
+        "orderNum": 11,
+        "viewPath": "modules/pay/views/risk/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "审计日志",
+        "router": "/pay/audit",
+        "perms": "pay:audit:page",
+        "type": 1,
+        "icon": "icon-log",
+        "orderNum": 12,
+        "viewPath": "modules/pay/views/audit/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      },
+      {
+        "name": "API 管理",
+        "router": "/pay/api-key",
+        "perms": "pay:apiKey:page",
+        "type": 1,
+        "icon": "icon-key",
+        "orderNum": 13,
+        "viewPath": "modules/pay/views/api-key/index.vue",
+        "keepAlive": true,
+        "isShow": true,
+        "childMenus": []
+      }
+    ]
+  }
+]
