@@ -49,19 +49,21 @@ const events = ref<any[]>([]);
 
 const Table = useTable({
 	columns: [
-		{ label: 'KYC等级', prop: 'kycLevel', width: 110 },
-		{ label: '币种', prop: 'currency', width: 90 },
-		{ label: '单笔限额', prop: 'singleLimit', width: 140 },
-		{ label: '日限额', prop: 'dailyLimit', width: 140 },
-		{ label: '月限额', prop: 'monthLimit', width: 140 },
+		{ label: 'KYC等级', prop: 'kycLevel' },
+		{ label: '币种', prop: 'currency' },
+		{ label: '单笔限额', prop: 'singleLimit' },
+		{ label: '日限额', prop: 'dailyLimit' },
+		{ label: '月限额', prop: 'monthLimit' },
 		{
 			label: '状态',
 			prop: 'status',
-			width: 100,
-			dict: dictArray({ 0: { label: '禁用', type: 'info' }, 1: { label: '启用', type: 'success' } }),
+			dict: dictArray({
+				0: { label: '禁用', type: 'info' },
+				1: { label: '启用', type: 'success' }
+			}),
 			dictColor: true
 		},
-		{ type: 'op', width: 140 }
+		{ type: 'op', width: 160 }
 	]
 });
 
@@ -75,8 +77,19 @@ const Upsert = useUpsert({
 			value: 0,
 			component: { name: 'el-input-number', props: { min: 0 } }
 		},
-		{ prop: 'currency', label: '币种', span: 12, required: true, component: { name: 'el-input' } },
-		{ prop: 'singleLimit', label: '单笔限额(最小单位)', span: 12, component: { name: 'el-input' } },
+		{
+			prop: 'currency',
+			label: '币种',
+			span: 12,
+			required: true,
+			component: { name: 'el-input' }
+		},
+		{
+			prop: 'singleLimit',
+			label: '单笔限额(最小单位)',
+			span: 12,
+			component: { name: 'el-input' }
+		},
 		{ prop: 'dailyLimit', label: '日限额', span: 12, component: { name: 'el-input' } },
 		{ prop: 'monthLimit', label: '月限额', span: 12, component: { name: 'el-input' } },
 		{
@@ -92,7 +105,12 @@ const Upsert = useUpsert({
 				]
 			}
 		},
-		{ prop: 'remark', label: '备注', span: 24, component: { name: 'el-input', props: { type: 'textarea', rows: 2 } } }
+		{
+			prop: 'remark',
+			label: '备注',
+			span: 24,
+			component: { name: 'el-input', props: { type: 'textarea', rows: 2 } }
+		}
 	]
 });
 

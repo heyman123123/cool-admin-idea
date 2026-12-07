@@ -43,6 +43,8 @@ export default {
       default: {
         store: redisStore,
         options: {
+          // 覆盖 default 里 CoolCacheStore 的 path，否则 ioredis 会当成 unix socket
+          path: null,
           host: redisEnv.host,
           port: redisEnv.port,
           password: redisEnv.password || undefined,
