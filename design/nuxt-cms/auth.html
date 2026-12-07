@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · 北岸周刊</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="proto-bar">设计原型 · R14 Nuxt 前台 · 登录页（非线上实现）</div>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header">
+    <div class="container-shell header-inner">
+      <a class="wordmark" href="home.html">北岸周刊<small>BEI'AN WEEKLY</small></a>
+      <nav class="nav" aria-label="栏目导航">
+        <a href="channel.html">城市</a><a href="channel.html">文化</a><a href="channel.html">商业</a>
+        <a href="channel.html">科技</a><a href="channel.html">生活</a><a href="channel.html">专题</a>
+      </nav>
+      <div class="header-tools">
+        <div class="lang-switch" role="group" aria-label="语言">
+          <button type="button" aria-pressed="true">中</button><button type="button" aria-pressed="false">EN</button>
+        </div>
+        <a class="account-link" href="auth.html" aria-current="page">登录</a>
+        <button class="menu-btn" type="button" aria-label="打开菜单">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="auth-shell">
+      <aside class="auth-aside" aria-label="站点介绍">
+        <div>
+          <span class="kicker">会员</span>
+          <p class="quote">读一座城市的背面，<br>也读它的来路。<small>北岸周刊 · 自 2016 年起</small></p>
+        </div>
+        <p class="meta">已有 12,480 位读者加入</p>
+      </aside>
+
+      <section class="auth-main">
+        <div class="auth-card">
+          <a class="back" href="home.html">← 返回首页</a>
+          <h1>登录</h1>
+          <p class="lead">使用用户名、手机号或邮箱登录。</p>
+
+          <form novalidate>
+            <div class="field">
+              <label for="login-account">账号 <span class="hint">用户名 / 手机号 / 邮箱</span></label>
+              <input id="login-account" name="account" type="text" autocomplete="username" placeholder="请输入账号" required>
+            </div>
+            <div class="field">
+              <label for="login-password">密码</label>
+              <div class="field-with-btn">
+                <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+                <button type="button" aria-label="显示密码" aria-pressed="false">显示</button>
+              </div>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit">登录</button>
+          </form>
+
+          <p class="auth-switch">还没有账号？<a href="auth.html">立即注册</a></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer" style="margin-top:0">
+    <div class="container-shell footer-copy" style="padding-block:24px">© 2026 北岸周刊</div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人中心 · 北岸周刊</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="proto-bar">设计原型 · R14 Nuxt 前台 · 个人中心（非线上实现）</div>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header">
+    <div class="container-shell header-inner">
+      <a class="wordmark" href="home.html">北岸周刊<small>BEI'AN WEEKLY</small></a>
+      <nav class="nav" aria-label="栏目导航">
+        <a href="channel.html">城市</a><a href="channel.html">文化</a><a href="channel.html">商业</a>
+        <a href="channel.html">科技</a><a href="channel.html">生活</a><a href="channel.html">专题</a>
+      </nav>
+      <div class="header-tools">
+        <div class="lang-switch" role="group" aria-label="语言">
+          <button type="button" aria-pressed="true">中</button><button type="button" aria-pressed="false">EN</button>
+        </div>
+        <a class="account-link" href="account.html" aria-current="page">林晚</a>
+        <button class="menu-btn" type="button" aria-label="打开菜单">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="container-shell account-wrap">
+      <header class="account-head">
+        <div class="avatar" aria-hidden="true">林</div>
+        <div>
+          <h1>林晚</h1>
+          <p class="meta">会员自 2026-11-02<span class="dot">·</span>138****6721<span class="dot">·</span>l***@example.com</p>
+        </div>
+        <button class="btn btn-secondary logout" type="button">退出登录</button>
+      </header>
+
+      <div class="tabs" role="tablist" aria-label="个人中心">
+        <button role="tab" id="tab-profile" aria-selected="true" aria-controls="panel-profile" type="button">资料</button>
+        <button role="tab" id="tab-security" aria-selected="false" aria-controls="panel-security" type="button">安全</button>
+      </div>
+
+      <section class="panel" role="tabpanel" id="panel-profile" aria-labelledby="tab-profile">
+        <h2>修改资料</h2>
+        <form novalidate>
+          <div class="field">
+            <label for="nickname">昵称</label>
+            <input id="nickname" name="nickname" type="text" value="林晚" autocomplete="nickname">
+          </div>
+          <div class="field">
+            <label for="phone">手机号</label>
+            <input id="phone" name="phone" type="tel" value="138 0000 0000" autocomplete="tel">
+          </div>
+          <div class="field">
+            <label for="email">邮箱</label>
+            <input id="email" name="email" type="email" value="linwan@example.com" autocomplete="email">
+          </div>
+          <button class="btn btn-primary" type="submit">保存修改</button>
+        </form>
+      </section>
+
+      <section class="panel" role="tabpanel" id="panel-security" aria-labelledby="tab-security" hidden>
+        <h2>修改密码</h2>
+        <form novalidate>
+          <div class="field">
+            <label for="current-password">当前密码</label>
+            <div class="field-with-btn">
+              <input id="current-password" type="password" autocomplete="current-password">
+              <button type="button" aria-label="显示当前密码" aria-pressed="false">显示</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="new-password">新密码 <span class="hint">至少 8 位，建议包含字母与数字</span></label>
+            <div class="field-with-btn">
+              <input id="new-password" type="password" autocomplete="new-password">
+              <button type="button" aria-label="显示新密码" aria-pressed="false">显示</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="confirm-password">确认新密码</label>
+            <input id="confirm-password" type="password" autocomplete="new-password">
+          </div>
+          <button class="btn btn-primary" type="submit">更新密码</button>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer" style="margin-top:0">
+    <div class="container-shell footer-copy" style="padding-block:24px">© 2026 北岸周刊</div>
+  </footer>
+
+  <script>
+    // 原型交互：仅演示 tabs 切换，不代表实现方案
+    const tabs = document.querySelectorAll('[role="tab"]');
+    tabs.forEach(tab => tab.addEventListener('click', () => {
+      tabs.forEach(t => {
+        const selected = t === tab;
+        t.setAttribute('aria-selected', String(selected));
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !selected;
+      });
+    }));
+    document.querySelectorAll('.field-with-btn button').forEach(btn => btn.addEventListener('click', () => {
+      const input = btn.previousElementSibling;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? '隐藏' : '显示';
+      btn.setAttribute('aria-pressed', String(show));
+    }));
+  </script>
+</body>
+</html>
