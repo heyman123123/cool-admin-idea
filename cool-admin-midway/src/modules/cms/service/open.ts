@@ -226,9 +226,29 @@ export class CmsOpenService extends BaseService {
     siteCode: string,
     opts: { lang?: string; id?: number; slug?: string }
   ): Promise<any> {
+    // 非法 slug 在解析站点前直接拒绝，避免进入文章表查询。
+    if (
+      opts.slug !== undefined &&
+      !/^[a-z0-9-]{1,120}$/.test(String(opts.slug))
+    ) {
+      throw new CoolCommException('文章不存在', 404);
+    }
+    if (
+      opts.id !== undefined &&
+      (!Number.isInteger(Number(opts.id)) || Number(opts.id) <= 0)
+    ) {
+      throw new CoolCommException('文章不存在', 404);
+    }
     const site = await this.getSite(siteCode);
     const lang = opts.lang || site.defaultLang;
     const now = new Date();
+
+    const negativeKey = `cms:open:not-found:${site.id}:${lang}:${
+      opts.id || 0
+    }:${opts.slug || ''}`;
+    if (await this.cacheService.tryGet(negativeKey)) {
+      throw new CoolCommException('文章不存在', 404);
+    }
 
     let articleId = opts.id ? Number(opts.id) : null;
     if (!articleId && opts.slug) {
@@ -240,6 +260,7 @@ export class CmsOpenService extends BaseService {
       }
     }
     if (!articleId) {
+      await this.cacheService.trySet(negativeKey, { notFound: true }, 45);
       throw new CoolCommException('文章不存在');
     }
 
@@ -247,7 +268,8 @@ export class CmsOpenService extends BaseService {
       where: { id: articleId, status: CMS_ARTICLE_STATUS.PUBLISHED },
     });
     if (!article || (article.publishedAt && article.publishedAt > now)) {
-      throw new CoolCommException('文章不存在或未发布');
+      await this.cacheService.trySet(negativeKey, { notFound: true }, 45);
+      throw new CoolCommException('文章不存在或未发布', 404);
     }
 
     // 站点归属校验：本站原创，或已分发到本站且为已发布态，才允许读取（防止跨站串数据）
@@ -258,7 +280,8 @@ export class CmsOpenService extends BaseService {
       article.siteId === site.id ||
       (!!articleSite && articleSite.status === CMS_ARTICLE_STATUS.PUBLISHED);
     if (!belongsToSite) {
-      throw new CoolCommException('文章不存在或未发布');
+      await this.cacheService.trySet(negativeKey, { notFound: true }, 45);
+      throw new CoolCommException('文章不存在或未发布', 404);
     }
 
     const langs = await this.articleLangEntity.find({
