@@ -54,4 +54,9 @@ export class OpenCmsController extends BaseController {
       })
     );
   }
+
+  @Get('/security', { summary: 'CMS 对外防刷统计' })
+  async security() {
+    return this.ok(await this.cmsOpenService.securityStats());
+  }
 }

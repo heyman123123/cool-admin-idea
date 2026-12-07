@@ -13,6 +13,7 @@ import { mergeSeo } from './seo';
 import { pickLang } from '../util/i18n';
 import { CMS_ARTICLE_STATUS } from './article';
 import { sanitizeHtml } from '../util/xss';
+import { CmsOpenGuardService } from './guard';
 
 /**
  * CMS 对外只读接口服务（免 token）
@@ -40,6 +41,16 @@ export class CmsOpenService extends BaseService {
 
   @Inject()
   cacheService: CmsCacheService;
+
+  @Inject()
+  guardService: CmsOpenGuardService;
+
+  @Inject()
+  ctx: any;
+
+  async securityStats() {
+    return this.guardService.stats();
+  }
 
   /**
    * 解析站点（按 code）
@@ -226,10 +237,16 @@ export class CmsOpenService extends BaseService {
     siteCode: string,
     opts: { lang?: string; id?: number; slug?: string }
   ): Promise<any> {
+    const normalizedSlug = opts.slug
+      ? String(opts.slug)
+          .trim()
+          .replace(/^\/+|\/+$/g, '')
+          .toLowerCase()
+      : undefined;
     // 非法 slug 在解析站点前直接拒绝，避免进入文章表查询。
     if (
-      opts.slug !== undefined &&
-      !/^[a-z0-9-]{1,120}$/.test(String(opts.slug))
+      normalizedSlug !== undefined &&
+      !/^[a-z0-9-]{1,120}$/.test(normalizedSlug)
     ) {
       throw new CoolCommException('文章不存在', 404);
     }
@@ -240,36 +257,42 @@ export class CmsOpenService extends BaseService {
       throw new CoolCommException('文章不存在', 404);
     }
     const site = await this.getSite(siteCode);
+    this.guardService.check(site.id, this.ctx);
     const lang = opts.lang || site.defaultLang;
     const now = new Date();
 
     const negativeKey = `cms:open:not-found:${site.id}:${lang}:${
       opts.id || 0
-    }:${opts.slug || ''}`;
-    if (await this.cacheService.tryGet(negativeKey)) {
-      throw new CoolCommException('文章不存在', 404);
+    }:${normalizedSlug || ''}`;
+    if (
+      this.guardService.getNegative(negativeKey) ||
+      (await this.cacheService.tryGet(negativeKey))
+    ) {
+      return this.guardService.notFound(site.id, this.ctx);
     }
 
     let articleId = opts.id ? Number(opts.id) : null;
-    if (!articleId && opts.slug) {
+    if (!articleId && normalizedSlug) {
       const langRow = await this.articleLangEntity.findOne({
-        where: { siteId: site.id, lang, slug: opts.slug },
+        where: { siteId: site.id, lang, slug: normalizedSlug },
       });
       if (langRow) {
         articleId = langRow.articleId;
       }
     }
     if (!articleId) {
+      this.guardService.setNegative(negativeKey);
       await this.cacheService.trySet(negativeKey, { notFound: true }, 45);
-      throw new CoolCommException('文章不存在');
+      return this.guardService.notFound(site.id, this.ctx);
     }
 
     const article = await this.articleEntity.findOne({
       where: { id: articleId, status: CMS_ARTICLE_STATUS.PUBLISHED },
     });
     if (!article || (article.publishedAt && article.publishedAt > now)) {
+      this.guardService.setNegative(negativeKey);
       await this.cacheService.trySet(negativeKey, { notFound: true }, 45);
-      throw new CoolCommException('文章不存在或未发布', 404);
+      return this.guardService.notFound(site.id, this.ctx);
     }
 
     // 站点归属校验：本站原创，或已分发到本站且为已发布态，才允许读取（防止跨站串数据）
@@ -280,8 +303,9 @@ export class CmsOpenService extends BaseService {
       article.siteId === site.id ||
       (!!articleSite && articleSite.status === CMS_ARTICLE_STATUS.PUBLISHED);
     if (!belongsToSite) {
+      this.guardService.setNegative(negativeKey);
       await this.cacheService.trySet(negativeKey, { notFound: true }, 45);
-      throw new CoolCommException('文章不存在或未发布', 404);
+      return this.guardService.notFound(site.id, this.ctx);
     }
 
     const langs = await this.articleLangEntity.find({

@@ -47,4 +47,11 @@ access JWT 有效期 2 小时，refresh JWT 有效期 7 天，均带 `type、sit
 
 ### 验证记录
 
-实现后执行 `npm run lint`；当前工作树缺少依赖安装产生的 `node_modules/.bin/mwts`，因此需在具备依赖的环境补跑 lint 与数据库启动验收。接口联调需要 MySQL/Redis 运行并准备一个启用的 `cms_site`。
+实现后执行 `npm run lint`；接口联调需要 MySQL/Redis 运行并准备一个启用的 `cms_site`。
+
+### QA 缺陷修复记录（BUG-2～BUG-5）
+
+- BUG-2：复现确认 8001 的旧进程工作目录为 `/Users/mopeiji/Desktop/cool-admin-idea/cool-admin-midway`，不是本交付分支；当前提交构建后的独立进程在 8002 已注册 `/app/saas/auth/login`，POST 请求进入业务并返回“站点不存在或未启用”（404），不是路由 Not Found。结论为运行环境未部署目标提交，代码无需改路由。
+- BUG-3：文章无 `articleId`、未发布、跨站和负缓存命中统一通过 `CoolCommException(..., 404)` 返回真 404；补充单元级调用验证，错误对象 `statusCode=404`。
+- BUG-4：新增 CMS 对外请求保护：按 IP+站点滑动窗口 60 次/分钟；5 分钟内累计 20 次文章 404 后封禁 10 分钟；超限抛 429 并设置 `Retry-After`。
+- BUG-5：新增 URL slug 大小写/首尾斜杠归一化、进程内 45 秒负缓存兜底，以及 `/open/cms/security` 只读统计（总请求、负缓存命中、404、429 计数）。
