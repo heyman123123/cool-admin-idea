@@ -5228,7 +5228,7 @@ declare namespace Eps {
 
 	type Request = (options: RequestOptions) => Promise<any>;
 
-	type DictKey = string;
+	type DictKey = "cms_lang";
 
 	type Service = {
 		request: Request;
