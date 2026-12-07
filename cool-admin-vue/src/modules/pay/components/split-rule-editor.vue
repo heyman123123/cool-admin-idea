@@ -1,17 +1,17 @@
 <template>
 	<div class="split-rule-editor">
 		<el-table :data="rows" size="small" border>
-			<el-table-column label="收款方ID" width="140">
+			<el-table-column label="收款方ID" width="120">
 				<template #default="{ row }">
 					<el-input v-model="row.receiverId" size="small" placeholder="ID" />
 				</template>
 			</el-table-column>
-			<el-table-column label="收款方名称" min-width="160">
+			<el-table-column label="收款方名称" min-width="200">
 				<template #default="{ row }">
 					<el-input v-model="row.receiverName" size="small" placeholder="名称" />
 				</template>
 			</el-table-column>
-			<el-table-column label="方式" width="120">
+			<el-table-column label="方式" width="96">
 				<template #default="{ row }">
 					<el-select v-model="row.method" size="small">
 						<el-option label="比例" :value="1" />
@@ -19,17 +19,17 @@
 					</el-select>
 				</template>
 			</el-table-column>
-			<el-table-column label="值（比例bp/最小单位）" width="190">
+			<el-table-column label="值（比例bp/最小单位）" width="160">
 				<template #default="{ row }">
 					<el-input v-model.number="row.value" size="small" placeholder="如 3000=30%" />
 				</template>
 			</el-table-column>
-			<el-table-column label="优先级" width="110">
+			<el-table-column label="优先级" width="86">
 				<template #default="{ row }">
 					<el-input v-model.number="row.priority" size="small" />
 				</template>
 			</el-table-column>
-			<el-table-column label="操作" width="80" align="center">
+			<el-table-column label="操作" width="64" align="center">
 				<template #default="{ $index }">
 					<el-button link type="danger" @click="remove($index)">删除</el-button>
 				</template>
@@ -89,16 +89,23 @@ function remove(index: number) {
 
 <style lang="scss" scoped>
 .split-rule-editor {
+	width: 100%;
+	min-width: 0;
+
 	.footer {
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 12px;
 		margin-top: 10px;
 
 		.sum {
 			display: flex;
+			flex-wrap: wrap;
 			gap: 12px;
 			font-size: 13px;
+			font-variant-numeric: tabular-nums;
 			color: var(--el-text-color-secondary);
 
 			.ok {

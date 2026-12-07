@@ -43,4 +43,7 @@ export class AiRouteEntity extends BaseEntity {
     default: 1,
   })
   status: number;
+
+  @Column({ comment: '排序号（越小越靠前）', type: 'int', default: 0 })
+  orderNum: number;
 }

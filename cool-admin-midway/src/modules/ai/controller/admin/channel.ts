@@ -34,4 +34,18 @@ export class AdminAiChannelController extends BaseController {
     await this.aiChannelService.setStatus(id, status);
     return this.ok();
   }
+
+  /**
+   * 拉取上游模型（新建态用入参 baseUrl+apiKey，编辑态传 channelId）
+   */
+  @Post('/pullModels', { summary: '拉取上游模型' })
+  async pullModels(
+    @Body('channelId') channelId: number,
+    @Body('baseUrl') baseUrl: string,
+    @Body('apiKey') apiKey: string
+  ) {
+    return this.ok(
+      await this.aiChannelService.pullModels({ channelId, baseUrl, apiKey })
+    );
+  }
 }

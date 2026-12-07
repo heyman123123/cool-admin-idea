@@ -18,6 +18,10 @@ export default ({ mode }: ConfigEnv): UserConfig => {
 	const isDev = mode === 'development';
 
 	return {
+		// 预构建 echarts / vue-echarts，避免 AI 大盘动态导入时因依赖预构建缺失而报错
+		optimizeDeps: {
+			include: ['echarts', 'vue-echarts']
+		},
 		plugins: [
 			vue(),
 			compression(),

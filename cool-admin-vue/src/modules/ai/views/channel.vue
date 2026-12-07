@@ -10,9 +10,6 @@
 
 		<cl-row>
 			<cl-table ref="Table">
-				<template #column-providerId="{ scope }">
-					{{ providerMap[scope.row.providerId] || '—' }}
-				</template>
 				<template #column-apiKeyPrefix="{ scope }">
 					<span class="cell-mono">{{ scope.row.apiKeyPrefix ? scope.row.apiKeyPrefix + '••••••' : '未配置' }}</span>
 				</template>
@@ -33,7 +30,90 @@
 			<cl-pagination />
 		</cl-row>
 
-		<cl-upsert ref="Upsert" />
+		<cl-upsert ref="Upsert">
+			<!-- 模型配置面板：填好地址与 Key 后一键拉取上游模型，逐行勾选并指定类型 -->
+			<template #slot-models="{ scope }">
+				<div class="model-config" :class="{ 'is-flash': pullFlash }">
+					<div class="mc-head">
+						<el-tooltip :disabled="canPull(scope)" content="请先填写接入地址与 API Key" placement="top">
+							<span>
+								<el-button
+									type="primary"
+									plain
+									size="small"
+									:loading="pullLoading"
+									:disabled="!canPull(scope)"
+									@click="onPullModels(scope)"
+								>
+									{{ pullLoading ? '拉取中…' : '拉取模型' }}
+								</el-button>
+							</span>
+						</el-tooltip>
+						<span class="mc-tip">
+							{{ canPull(scope) ? '填好接入地址与 Key 后拉取，勾选即选' : '请先填写接入地址与 API Key' }}
+						</span>
+						<cl-flex1 />
+						<span class="mc-count">已选 {{ selectedCount }} 个</span>
+					</div>
+
+					<!-- 失败态 -->
+					<div v-if="pullError" class="mc-body">
+						<el-alert type="error" :closable="false" show-icon :title="'拉取失败：' + pullError">
+							<div class="mc-alert-op">
+								<el-button link type="primary" @click="onPullModels(scope)">重试</el-button>
+							</div>
+						</el-alert>
+					</div>
+
+					<!-- 加载态 -->
+					<div v-else-if="pullLoading" v-loading="true" class="mc-body mc-loading" element-loading-text="正在拉取上游模型…">
+						<div class="mc-loading-ph"></div>
+					</div>
+
+					<!-- 空态 -->
+					<div v-else-if="!modelRows.length" class="mc-body">
+						<el-empty :image-size="54" description="尚未拉取，请填写 Key 后点击「拉取模型」" />
+					</div>
+
+					<!-- 成功态 -->
+					<div v-else class="mc-body">
+						<div class="mc-tools">
+							<el-button link type="primary" @click="selectAll(true)">全选</el-button>
+							<span class="mc-divider">/</span>
+							<el-button link type="primary" @click="selectAll(false)">清空</el-button>
+							<cl-flex1 />
+							<span class="mc-count">已选 {{ selectedCount }}/{{ modelRows.length }}</span>
+						</div>
+						<el-table :data="modelRows" size="small" border max-height="260" row-key="name">
+							<el-table-column width="48" align="center">
+								<template #default="{ row }">
+									<el-checkbox v-model="row.checked" @change="onRowCheck" />
+								</template>
+							</el-table-column>
+							<el-table-column label="模型名" min-width="240">
+								<template #default="{ row }">
+									<span class="cell-mono">{{ row.name }}</span>
+								</template>
+							</el-table-column>
+							<el-table-column label="类型" width="200">
+								<template #default="{ row }">
+									<el-select v-model="row.capability" size="small" :disabled="!row.checked" placeholder="选择类型">
+										<el-option v-for="o in capabilityOptions" :key="o.value" :label="o.label" :value="o.value" />
+									</el-select>
+								</template>
+							</el-table-column>
+							<el-table-column label="状态" width="110" align="center">
+								<template #default="{ row }">
+									<el-tag :type="row.checked ? 'success' : 'info'" size="small" effect="plain">
+										{{ row.checked ? '已选' : '未选' }}
+									</el-tag>
+								</template>
+							</el-table-column>
+						</el-table>
+					</div>
+				</div>
+			</template>
+		</cl-upsert>
 	</cl-crud>
 </template>
 
@@ -42,35 +122,144 @@ defineOptions({
 	name: 'ai-channel'
 });
 
-import { onMounted, reactive } from 'vue';
+import { onMounted, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useCrud, useTable, useUpsert } from '@cool-vue/crud';
 import { useCool } from '/@/cool';
-import { useAiService, fetchAiList, channelStatusOptions, parseJson } from '../index';
+import { useAiService, fetchAiList, channelStatusOptions, capabilityOptions, parseJson } from '../index';
 import AiStatusTag from '../components/status-tag.vue';
 
-const { service } = useCool();
-const providerMap = reactive<Record<number, string>>({});
-
-onMounted(async () => {
-	try {
-		const list = await fetchAiList('provider');
-		(list || []).forEach((p: any) => {
-			providerMap[p.id] = p.name;
-		});
-	} catch {
-		// 厂商名映射失败回退
-	}
-});
-
-async function providerOptions() {
-	const list = await fetchAiList('provider');
-	return (list || []).map((p: any) => ({ label: p.name, value: p.id }));
+interface ModelRow {
+	name: string;
+	capability: string;
+	checked: boolean;
 }
 
-async function modelOptions() {
-	const list = await fetchAiList('model');
-	return (list || []).map((m: any) => ({ label: m.name, value: m.name }));
+const { service } = useCool();
+
+/** 模型名 → 能力（来自 ai_model 目录，用于编辑回显） */
+const modelCapabilityMap = ref<Record<string, string>>({});
+/** 模型名 → ai_model 主键（保存时回写 capability 用） */
+const modelIdMap = ref<Record<string, number>>({});
+
+const modelRows = ref<ModelRow[]>([]);
+const pullLoading = ref(false);
+const pullError = ref('');
+const pullFlash = ref(false);
+
+/** 已勾选数量 */
+const selectedCount = ref(0);
+
+onMounted(loadModelDict);
+
+async function loadModelDict() {
+	try {
+		const list = await fetchAiList('model');
+		const cap: Record<string, string> = {};
+		const idMap: Record<string, number> = {};
+		(list || []).forEach((m: any) => {
+			if (!m || !m.name) return;
+			cap[m.name] = m.capability || 'chat';
+			idMap[m.name] = Number(m.id);
+		});
+		modelCapabilityMap.value = cap;
+		modelIdMap.value = idMap;
+	} catch {
+		// 目录加载失败不阻塞，回显退化为默认 chat
+	}
+}
+
+/** 是否可拉取：编辑态用已存 Key，新建态需地址 + Key */
+function canPull(scope: any) {
+	if (scope?.id) return true;
+	return !!(scope?.baseUrl && String(scope.baseUrl).trim() && scope?.apiKey && String(scope.apiKey).trim());
+}
+
+function onRowCheck() {
+	selectedCount.value = modelRows.value.filter(r => r.checked).length;
+}
+
+function selectAll(checked: boolean) {
+	modelRows.value.forEach(r => (r.checked = checked));
+	onRowCheck();
+}
+
+/** 从已存 models 构建行（编辑回显） */
+function buildRowsFromModels(models: any) {
+	const names: string[] = parseJson<string[]>(models, []);
+	modelRows.value = names.map(name => ({
+		name,
+		capability: modelCapabilityMap.value[name] || 'chat',
+		checked: true
+	}));
+	onRowCheck();
+}
+
+/** 拉取上游模型（新建态传 baseUrl+apiKey；编辑态传 channelId 复用密文 Key） */
+async function onPullModels(scope: any) {
+	pullError.value = '';
+	if (!canPull(scope)) {
+		ElMessage.warning('请先填写接入地址与 API Key');
+		return;
+	}
+	const isEdit = !!scope?.id;
+	const data = isEdit
+		? { channelId: scope.id }
+		: { baseUrl: String(scope.baseUrl || '').trim(), apiKey: String(scope.apiKey || '').trim() };
+
+	pullLoading.value = true;
+	try {
+		const res: any = await service.request({
+			url: '/admin/ai/channel/pullModels',
+			method: 'POST',
+			data
+		});
+		const list: any[] = res?.list || [];
+		// 保留此前已勾选项
+		const prevChecked = new Set(modelRows.value.filter(r => r.checked).map(r => r.name));
+		modelRows.value = list.map(item => {
+			const name = item.name || item.id;
+			return {
+				name,
+				capability: item.capability || modelCapabilityMap.value[name] || 'chat',
+				checked: prevChecked.has(name)
+			};
+		});
+		onRowCheck();
+		// 拉取会幂等 upsert ai_model，刷新目录拿到主键与能力，供回写 capability 用
+		await loadModelDict();
+		if (!list.length) {
+			ElMessage.warning('该 Key 下没有可用模型');
+		} else {
+			ElMessage.success(`拉取成功，共 ${list.length} 个模型`);
+			// 成功一次性闪示
+			pullFlash.value = true;
+			setTimeout(() => (pullFlash.value = false), 600);
+		}
+	} catch (e: any) {
+		pullError.value = e?.message || e?.msg || '拉取上游模型失败';
+	} finally {
+		pullLoading.value = false;
+	}
+}
+
+/** 保存时把每行选中的能力回写到 ai_model（best-effort，不阻塞渠道保存） */
+async function persistCapabilities(rows: ModelRow[]) {
+	for (const r of rows) {
+		const id = modelIdMap.value[r.name];
+		if (!id || !r.capability) continue;
+		if (modelCapabilityMap.value[r.name] === r.capability) continue;
+		try {
+			await service.request({
+				url: '/admin/ai/model/update',
+				method: 'POST',
+				data: { id, name: r.name, capability: r.capability }
+			});
+			modelCapabilityMap.value[r.name] = r.capability;
+		} catch {
+			// 能力回写失败不影响渠道保存
+		}
+	}
 }
 
 // 测试连通
@@ -120,7 +309,6 @@ const Table = useTable({
 	columns: [
 		{ type: 'selection', width: 60 },
 		{ label: '渠道名称', prop: 'name', minWidth: 150 },
-		{ label: '所属厂商', prop: 'providerId', minWidth: 120 },
 		{ label: '接入地址', prop: 'baseUrl', minWidth: 200, showOverflowTooltip: true },
 		{ label: 'API Key', prop: 'apiKeyPrefix', minWidth: 160 },
 		{ label: '支持模型', prop: 'models', minWidth: 200 },
@@ -154,15 +342,30 @@ const Table = useTable({
 });
 
 const Upsert = useUpsert({
-	dialog: { width: '720px' },
+	dialog: { width: 'min(880px, 94vw)' },
 	props: { labelWidth: '110px' },
+	onOpen() {
+		// 每次打开先重置拉取态
+		modelRows.value = [];
+		pullError.value = '';
+		pullLoading.value = false;
+		pullFlash.value = false;
+		onRowCheck();
+	},
+	onOpened(data: any) {
+		// 编辑回显：已存模型出现在清单并默认勾选
+		buildRowsFromModels(data?.models);
+	},
+	async onSubmit(data: any, { next }: any) {
+		const checked = modelRows.value.filter(r => r.checked);
+		// 选中模型的模型名作为渠道 models（空表示全部模型）
+		const payload = { ...data, models: checked.map(r => r.name) };
+		const res = await next(payload);
+		// 渠道保存后，把逐行选择的能力回写 ai_model（失败不阻塞）
+		await persistCapabilities(checked);
+		return res;
+	},
 	items: [
-		{
-			label: '所属厂商',
-			prop: 'providerId',
-			required: true,
-			component: { name: 'cl-select', props: { api: providerOptions } }
-		},
 		{
 			label: '渠道名称',
 			prop: 'name',
@@ -184,9 +387,9 @@ const Upsert = useUpsert({
 			}
 		},
 		{
-			label: '支持模型',
+			label: '模型配置',
 			prop: 'models',
-			component: { name: 'cl-select', props: { api: modelOptions, multiple: true, collapseTags: true } }
+			component: { name: 'slot-models' }
 		},
 		{
 			label: '权重',
@@ -237,5 +440,58 @@ const Upsert = useUpsert({
 
 .text-muted {
 	color: var(--el-text-color-placeholder);
+}
+
+.model-config {
+	background: var(--el-fill-color-lighter);
+	border: 1px dashed var(--el-border-color);
+	border-radius: 8px;
+	padding: 12px;
+	transition: background-color 0.6s ease;
+}
+
+.model-config.is-flash {
+	background: var(--el-color-success-light-9);
+}
+
+.mc-head {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.mc-tip {
+	font-size: 12px;
+	color: var(--el-text-color-secondary);
+}
+
+.mc-count {
+	font-size: 12px;
+	color: var(--el-text-color-regular);
+	font-variant-numeric: tabular-nums;
+}
+
+.mc-body {
+	margin-top: 10px;
+}
+
+.mc-loading-ph {
+	min-height: 96px;
+}
+
+.mc-alert-op {
+	margin-top: 4px;
+}
+
+.mc-tools {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin-bottom: 6px;
+}
+
+.mc-divider {
+	color: var(--el-border-color);
+	font-size: 12px;
 }
 </style>

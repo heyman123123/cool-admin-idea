@@ -21,19 +21,9 @@ export default (): ModuleConfig => {
 				component: () => import('./views/dashboard.vue')
 			},
 			{
-				path: '/ai/provider',
-				meta: { label: '厂商管理', keepAlive: true },
-				component: () => import('./views/provider.vue')
-			},
-			{
 				path: '/ai/channel',
 				meta: { label: '渠道管理', keepAlive: true },
 				component: () => import('./views/channel.vue')
-			},
-			{
-				path: '/ai/model',
-				meta: { label: '模型管理', keepAlive: true },
-				component: () => import('./views/model.vue')
 			},
 			{
 				path: '/ai/route',

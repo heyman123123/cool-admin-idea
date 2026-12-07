@@ -6,8 +6,14 @@ import { Column, Entity, Index } from 'typeorm';
  */
 @Entity('ai_channel')
 export class AiChannelEntity extends BaseEntity {
+  // 所属厂商：去厂商管理后该列停用，保留列（兼容历史数据）但改为 nullable，
+  // 新增渠道不再由表单写入；如需占位可由 service 写 0，不影响旧数据。
   @Index()
-  @Column({ comment: '所属厂商', type: 'int' })
+  @Column({
+    comment: '所属厂商（已停用，保留兼容）',
+    type: 'int',
+    nullable: true,
+  })
   providerId: number;
 
   @Column({ comment: '渠道名', length: 100 })

@@ -22,11 +22,6 @@ export default (): ModuleConfig => {
 				meta: { label: '文章管理' },
 				path: '/cms/article',
 				component: () => import('./views/article.vue')
-			},
-			{
-				meta: { label: '站点用户' },
-				path: '/cms/site-user',
-				component: () => import('./views/site-user.vue')
 			}
 		]
 	};

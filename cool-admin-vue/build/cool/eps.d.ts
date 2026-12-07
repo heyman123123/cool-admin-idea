@@ -98,7 +98,7 @@ declare namespace Eps {
 		id?: number;
 
 		/**
-		 * 所属厂商
+		 * 所属厂商（已停用，保留兼容）
 		 */
 		providerId?: number;
 
@@ -491,6 +491,11 @@ declare namespace Eps {
 		 * 状态
 		 */
 		status?: number;
+
+		/**
+		 * 排序号（越小越靠前）
+		 */
+		orderNum?: number;
 
 		/**
 		 * 创建时间
@@ -2779,6 +2784,11 @@ declare namespace Eps {
 
 	interface AiChannel {
 		/**
+		 * 拉取上游模型
+		 */
+		pullModels(data?: any): Promise<any>;
+
+		/**
 		 * 启用停用渠道
 		 */
 		setStatus(data?: any): Promise<any>;
@@ -2822,6 +2832,7 @@ declare namespace Eps {
 		 * 权限标识
 		 */
 		permission: {
+			pullModels: string;
 			setStatus: string;
 			delete: string;
 			update: string;
@@ -2836,6 +2847,7 @@ declare namespace Eps {
 		 * 权限状态
 		 */
 		_permission: {
+			pullModels: boolean;
 			setStatus: boolean;
 			delete: boolean;
 			update: boolean;
@@ -3112,6 +3124,11 @@ declare namespace Eps {
 		update(data?: any): Promise<any>;
 
 		/**
+		 * 路由排序
+		 */
+		sort(data?: any): Promise<any>;
+
+		/**
 		 * 单个信息
 		 */
 		info(data?: any): Promise<AiRouteEntity>;
@@ -3127,21 +3144,16 @@ declare namespace Eps {
 		page(data?: any): Promise<AiRoutePageResponse>;
 
 		/**
-		 * 新增
-		 */
-		add(data?: any): Promise<any>;
-
-		/**
 		 * 权限标识
 		 */
 		permission: {
 			preview: string;
 			delete: string;
 			update: string;
+			sort: string;
 			info: string;
 			list: string;
 			page: string;
-			add: string;
 		};
 
 		/**
@@ -3151,10 +3163,10 @@ declare namespace Eps {
 			preview: boolean;
 			delete: boolean;
 			update: boolean;
+			sort: boolean;
 			info: boolean;
 			list: boolean;
 			page: boolean;
-			add: boolean;
 		};
 
 		request: Request;

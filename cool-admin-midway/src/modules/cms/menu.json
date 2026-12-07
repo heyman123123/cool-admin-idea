@@ -253,67 +253,6 @@
             "childMenus": []
           }
         ]
-      },
-      {
-        "name": "站点用户",
-        "router": "/cms/site-user",
-        "perms": null,
-        "type": 1,
-        "icon": "icon-user",
-        "orderNum": 5,
-        "viewPath": "modules/cms/views/site-user.vue",
-        "keepAlive": true,
-        "isShow": true,
-        "childMenus": [
-          {
-            "name": "新增",
-            "router": null,
-            "perms": "cms:site_user:add",
-            "type": 2,
-            "icon": null,
-            "orderNum": 1,
-            "viewPath": null,
-            "keepAlive": false,
-            "isShow": true,
-            "childMenus": []
-          },
-          {
-            "name": "删除",
-            "router": null,
-            "perms": "cms:site_user:delete",
-            "type": 2,
-            "icon": null,
-            "orderNum": 2,
-            "viewPath": null,
-            "keepAlive": false,
-            "isShow": true,
-            "childMenus": []
-          },
-          {
-            "name": "修改",
-            "router": null,
-            "perms": "cms:site_user:update",
-            "type": 2,
-            "icon": null,
-            "orderNum": 3,
-            "viewPath": null,
-            "keepAlive": false,
-            "isShow": true,
-            "childMenus": []
-          },
-          {
-            "name": "查询",
-            "router": null,
-            "perms": "cms:site_user:page,cms:site_user:list,cms:site_user:info",
-            "type": 2,
-            "icon": null,
-            "orderNum": 4,
-            "viewPath": null,
-            "keepAlive": false,
-            "isShow": true,
-            "childMenus": []
-          }
-        ]
       }
     ]
   }

@@ -20,7 +20,7 @@
 	<el-dialog
 		v-model="dialogVisible"
 		:title="form.id ? '编辑分账规则' : '新增分账规则'"
-		width="860px"
+		width="min(960px, 94vw)"
 	>
 		<el-form label-width="90px">
 			<el-row :gutter="12">
@@ -39,7 +39,7 @@
 					</el-form-item>
 				</el-col>
 			</el-row>
-			<el-form-item label="分账明细">
+			<el-form-item label="分账明细" label-position="top">
 				<pay-split-rule-editor v-model="form.items" />
 			</el-form-item>
 		</el-form>

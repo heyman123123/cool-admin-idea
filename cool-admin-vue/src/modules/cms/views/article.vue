@@ -92,16 +92,7 @@
 
 								<!-- SEO -->
 								<div class="ae-field">
-									<div class="ae-label">
-										<span>搜索优化 SEO</span>
-										<span class="ae-hint">JSON，可选</span>
-									</div>
-									<el-input
-										v-model="langs[l.value].seo"
-										type="textarea"
-										:rows="3"
-										placeholder='JSON，如 {"title":"xx","description":"xx"}'
-									/>
+									<cms-seo-editor v-model="langs[l.value].seo" />
 								</div>
 							</el-tab-pane>
 						</el-tabs>
@@ -281,6 +272,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { ArrowDown, ArrowLeft } from '@element-plus/icons-vue';
 import { useCool } from '/@/cool';
 import CmsSiteSwitch from '../components/site-switch.vue';
+import CmsSeoEditor from '../components/seo-editor.vue';
 import { useCmsSite } from '../hooks/use-cms-site';
 import { useCmsLang } from '../hooks/use-cms-lang';
 
@@ -443,7 +435,7 @@ function resetLangs(data?: any) {
 			summary: row.summary || '',
 			slug: row.slug || '',
 			content: row.content || '',
-			seo: row.seo ? JSON.stringify(row.seo) : ''
+			seo: row.seo || null
 		};
 	}
 	// 清掉不在当前语言列表里的旧键，避免 tab 与数据错位
@@ -499,18 +491,12 @@ async function save() {
 			const item = langs[l.value];
 			if (!item) continue;
 			if (!item.title && isEmptyHtml(item.content)) continue;
-			let seo = null;
-			try {
-				seo = item.seo ? JSON.parse(item.seo) : null;
-			} catch (e) {
-				seo = null;
-			}
 			payloadLangs[l.value] = {
 				title: item.title,
 				summary: item.summary,
 				slug: item.slug,
 				content: item.content,
-				seo
+				seo: item.seo || null
 			};
 		}
 		await api.save({ article: form.value, langs: payloadLangs });
