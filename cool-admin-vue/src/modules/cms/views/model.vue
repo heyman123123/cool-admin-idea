@@ -24,11 +24,56 @@
 <script lang="ts" setup>
 defineOptions({ name: 'cms-model' });
 
+import { ElMessage } from 'element-plus';
 import { useCrud, useTable, useUpsert } from '@cool-vue/crud';
 import { useCool } from '/@/cool';
+import fieldEditor from '../components/field-editor.vue';
+import { CMS_FIELD_OPTION_TYPES, CMS_FIELD_TYPE_OPTIONS } from '../constants';
 
 const { service } = useCool();
 const api = (service as any).cms.model;
+
+/**
+ * 字段定义行级校验（前端兜底拦截，唯一校验权威仍是后端 validateFields）
+ * 返回错误文案；通过返回空字符串
+ */
+function validateFieldRows(list: any[]): string {
+	const validTypes = CMS_FIELD_TYPE_OPTIONS.map(o => o.value as string);
+	const seen: Record<string, number> = {};
+	for (let i = 0; i < list.length; i++) {
+		const row = list[i] || {};
+		const key = String(row.key ?? '').trim();
+		const label = String(row.label ?? '').trim();
+		if (!key) return `第 ${i + 1} 个字段未填写 key`;
+		if (!label) return `第 ${i + 1} 个字段（${key}）未填写名称`;
+		if (seen[key] !== undefined) {
+			return `字段 key「${key}」重复（第 ${seen[key] + 1} 行与第 ${i + 1} 行）`;
+		}
+		seen[key] = i;
+		if (!row.type || !validTypes.includes(row.type)) {
+			return `第 ${i + 1} 个字段（${key}）类型不合法：${row.type || '空'}`;
+		}
+	}
+	return '';
+}
+
+/** 规范化提交值：非选项类型移除 options，保持数据干净 */
+function normalizeFields(list: any[]): any[] {
+	return list.map(row => {
+		const out: any = { ...row };
+		if (CMS_FIELD_OPTION_TYPES.includes(out.type)) {
+			out.options = Array.isArray(out.options)
+				? out.options
+				: String(out.options ?? '')
+						.split(/[,，]/)
+						.map((s: string) => s.trim())
+						.filter(Boolean);
+		} else {
+			delete out.options;
+		}
+		return out;
+	});
+}
 
 const statusOptions = [
 	{ label: '禁用', value: 0 },
@@ -88,27 +133,47 @@ const Upsert = useUpsert({
 		{
 			label: '字段定义',
 			prop: 'fields',
-			required: true,
+			// 通过 useUpsert 的 vm 机制全局注册 cms-field-editor，
+			// 渲染时自动绑定 modelValue/onUpdate:modelValue，form.fields 实时为数组
 			component: {
-				name: 'el-input',
-				props: {
-					type: 'textarea',
-					rows: 8,
-					placeholder:
-						'JSON 数组，如 [{"key":"author","label":"作者","type":"text"}]'
-				}
+				name: 'cms-field-editor',
+				vm: fieldEditor
 			}
 		}
 	],
 	onSubmit(data, { next }) {
 		const payload = { ...data };
+
+		// 兜底：若仍是历史 JSON 字符串则解析；解析失败必须报错阻断（不再静默清空）
 		if (typeof payload.fields === 'string') {
-			try {
-				payload.fields = JSON.parse(payload.fields);
-			} catch (e) {
+			const text = payload.fields.trim();
+			if (!text) {
 				payload.fields = [];
+			} else {
+				try {
+					payload.fields = JSON.parse(text);
+				} catch (e) {
+					ElMessage.error('字段定义不是合法的 JSON 数组，请修正后再保存');
+					return;
+				}
 			}
 		}
+
+		if (payload.fields === null || payload.fields === undefined) {
+			payload.fields = [];
+		}
+		if (!Array.isArray(payload.fields)) {
+			ElMessage.error('字段定义必须是数组');
+			return;
+		}
+
+		const err = validateFieldRows(payload.fields);
+		if (err) {
+			ElMessage.error(err);
+			return;
+		}
+
+		payload.fields = normalizeFields(payload.fields);
 		next(payload);
 	}
 });

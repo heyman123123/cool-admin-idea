@@ -1,4 +1,10 @@
 {
-    "dict_type": [],
-    "dict_info": []
+    "dict_type": [
+        { "id": 1, "key": "cms_lang", "name": "内容语言" }
+    ],
+    "dict_info": [
+        { "id": 1, "typeId": 1, "name": "简体中文", "value": "zh-cn", "orderNum": 1, "remark": "默认语言", "parentId": null },
+        { "id": 2, "typeId": 1, "name": "English", "value": "en", "orderNum": 2, "parentId": null },
+        { "id": 3, "typeId": 1, "name": "日本語", "value": "ja", "orderNum": 3, "parentId": null }
+    ]
 }

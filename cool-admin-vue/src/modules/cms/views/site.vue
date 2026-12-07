@@ -1,5 +1,12 @@
 <template>
 	<cl-crud ref="Crud">
+		<el-alert
+			v-if="isEmpty"
+			class="mb-3"
+			type="warning"
+			:closable="false"
+			title="语言字典未配置，请到系统管理 → 字典管理维护 cms_lang"
+		/>
 		<cl-row>
 			<cl-refresh-btn />
 			<cl-add-btn />
@@ -26,15 +33,12 @@ defineOptions({ name: 'cms-site' });
 
 import { useCrud, useTable, useUpsert } from '@cool-vue/crud';
 import { useCool } from '/@/cool';
+import { useCmsLang } from '../hooks/use-cms-lang';
 
 const { service } = useCool();
 const api = (service as any).cms.site;
 
-const langOptions = [
-	{ label: '简体中文', value: 'zh-cn' },
-	{ label: 'English', value: 'en' },
-	{ label: '日本語', value: 'ja' }
-];
+const { langOptions, isEmpty, fallbackOf } = useCmsLang();
 
 const statusOptions = [
 	{ label: '禁用', value: 0 },
@@ -50,7 +54,12 @@ const Table = useTable({
 		{
 			label: '默认语言',
 			prop: 'defaultLang',
-			dict: langOptions,
+			// cl-table 列 dict 不接受 computed（内部 cloneDeep 会定格空数组），
+			// 这里用 formatter 在渲染时实时查字典，字典刷新后自动跟随。
+			formatter(_row: any, _col: any, val: any) {
+				const hit = langOptions.value.find(o => o.value === String(val ?? ''));
+				return hit ? hit.label : val ?? '';
+			},
 			width: 120
 		},
 		{ label: '主题', prop: 'theme', minWidth: 120 },
@@ -144,6 +153,10 @@ const Upsert = useUpsert({
 			} catch (e) {
 				payload.seo = null;
 			}
+		}
+		// 站点启用语言为空时兜底：优先站点默认语言，其次字典首项，最后 zh-cn（AC-4）
+		if (!payload.langs || payload.langs.length === 0) {
+			payload.langs = fallbackOf(payload.defaultLang ? [payload.defaultLang] : undefined);
 		}
 		next(payload);
 	}

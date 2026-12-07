@@ -1,0 +1,7 @@
+{
+  "reqId": "req-11",
+  "runId": "tf-mxdfwhix-q2zb00",
+  "title": "1. 内容里面的语言写死了，应该是可配置的。放去字典那里。 2. cms/model内容模型的内容，应该是数组输入的方式。 3. 新增文章的内容使用的是edit",
+  "mode": "lite",
+  "createdAt": 1796658197444
+}

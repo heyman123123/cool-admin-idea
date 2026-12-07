@@ -2,6 +2,14 @@
 	<div class="p-3">
 		<cms-site-switch @change="onSiteChange" />
 
+		<el-alert
+			v-if="isEmpty"
+			class="mb-3"
+			type="warning"
+			:closable="false"
+			title="语言字典未配置，请到系统管理 → 字典管理维护 cms_lang"
+		/>
+
 		<el-card shadow="never">
 			<div class="toolbar">
 				<el-select v-model="lang" style="width: 160px" @change="load">
@@ -110,10 +118,12 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { useCool } from '/@/cool';
 import CmsSiteSwitch from '../components/site-switch.vue';
 import { useCmsSite } from '../hooks/use-cms-site';
+import { useCmsLang } from '../hooks/use-cms-lang';
 
 const { service } = useCool();
 const api = (service as any).cms.channel;
 const { currentId } = useCmsSite();
+const { langOptions, isEmpty } = useCmsLang();
 
 const tree = ref<any[]>([]);
 const loading = ref(false);
@@ -121,11 +131,6 @@ const lang = ref('zh-cn');
 const visible = ref(false);
 const form = ref<any>({});
 
-const langOptions = [
-	{ label: '简体中文', value: 'zh-cn' },
-	{ label: 'English', value: 'en' },
-	{ label: '日本語', value: 'ja' }
-];
 const typeOptions = [
 	{ label: '列表', value: 'list' },
 	{ label: '单页', value: 'single' },

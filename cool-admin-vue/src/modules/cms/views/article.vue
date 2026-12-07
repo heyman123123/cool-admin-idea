@@ -1,150 +1,246 @@
 <template>
-	<div class="p-3">
-		<cms-site-switch @change="onSiteChange" />
+	<div class="cms-article">
+		<!-- ================= 编辑页（整页模式，复用后台外壳） ================= -->
+		<div v-if="editVisible" class="ae-shell">
+			<!-- 顶栏 -->
+			<header class="ae-topbar">
+				<div class="ae-topbar-left">
+					<button class="ae-back" type="button" aria-label="返回列表" @click="editVisible = false">
+						<el-icon><arrow-left /></el-icon>
+					</button>
+					<nav class="ae-crumb">
+						<span>内容管理</span>
+						<i>/</i>
+						<span>文章</span>
+						<i>/</i>
+						<b>{{ form.id ? '编辑文章' : '新建文章' }}</b>
+					</nav>
+				</div>
+				<div class="ae-topbar-actions">
+					<el-button @click="editVisible = false">取消</el-button>
+					<el-button type="primary" class="ae-primary" :loading="saving" @click="save">
+						保存
+					</el-button>
+				</div>
+			</header>
 
-		<el-card shadow="never">
-			<div class="toolbar">
-				<el-select v-model="query.channelId" placeholder="全部栏目" clearable style="width: 180px" @change="load">
-					<el-option v-for="c in channelOptions" :key="c.id" :label="c.name || c.code" :value="c.id" />
-				</el-select>
-				<el-select v-model="query.status" placeholder="全部状态" clearable style="width: 150px" @change="load">
-					<el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
-				</el-select>
-				<el-input v-model="query.keyWord" placeholder="搜索标题" clearable style="width: 200px" @keyup.enter="load" />
-				<el-button type="primary" @click="load">查询</el-button>
-				<el-button @click="openAdd">新增文章</el-button>
-			</div>
+			<div class="ae-body">
+				<!-- 主编辑区 -->
+				<section class="ae-main">
+					<div class="ae-card">
+						<el-alert
+							v-if="isEmpty"
+							type="warning"
+							:closable="false"
+							style="margin-bottom: 12px"
+							title="语言字典未配置，请到系统管理 → 字典管理维护 cms_lang"
+						/>
+						<el-tabs v-model="activeLang" class="ae-lang-tabs">
+							<el-tab-pane v-for="l in displayLangs" :key="l.value" :label="l.label" :name="l.value" lazy>
+								<!-- 标题 -->
+								<div class="ae-field">
+									<div class="ae-label">
+										<span>标题 <em class="ae-req">*</em></span>
+										<span class="ae-count">{{ (langs[l.value].title || '').length }} / 60</span>
+									</div>
+									<el-input
+										v-model="langs[l.value].title"
+										class="ae-title-input"
+										maxlength="60"
+										placeholder="给文章起个标题…"
+									/>
+								</div>
 
-			<el-table v-loading="loading" :data="list" border>
-				<el-table-column prop="title" label="标题" min-width="240" show-overflow-tooltip />
-				<el-table-column prop="channelName" label="栏目" min-width="120" />
-				<el-table-column label="状态" width="120">
-					<template #default="{ row }">
-						<el-tag :type="statusTag(row.status)" effect="plain">
-							{{ statusLabel(row.status) }}
-						</el-tag>
-					</template>
-				</el-table-column>
-				<el-table-column label="推荐" width="90">
-					<template #default="{ row }">
-						<el-tag v-if="row.isRecommend" type="warning" effect="plain">推荐</el-tag>
-						<span v-else>-</span>
-					</template>
-				</el-table-column>
-				<el-table-column prop="publishedAt" label="发布时间" min-width="170" />
-				<el-table-column prop="createTime" label="创建时间" min-width="170" />
-				<el-table-column label="操作" width="300" fixed="right">
-					<template #default="{ row }">
-						<el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-						<el-dropdown trigger="click" @command="(cmd: string) => doAction(row, cmd)">
-							<el-button link type="primary">
-								流转<el-icon><arrow-down /></el-icon>
-							</el-button>
-							<template #dropdown>
-								<el-dropdown-menu>
-									<el-dropdown-item v-for="a in actionsFor(row.status)" :key="a.action" :command="a.action">
-										{{ a.label }}
-									</el-dropdown-item>
-								</el-dropdown-menu>
-							</template>
-						</el-dropdown>
-						<el-button link type="primary" @click="openVersions(row)">版本</el-button>
-						<el-button link type="primary" @click="openDistribute(row)">分发</el-button>
-					</template>
-				</el-table-column>
-			</el-table>
+								<!-- 摘要 -->
+								<div class="ae-field">
+									<div class="ae-label">
+										<span>摘要</span>
+										<span class="ae-count">{{ (langs[l.value].summary || '').length }} / 160</span>
+									</div>
+									<el-input
+										v-model="langs[l.value].summary"
+										type="textarea"
+										:rows="2"
+										maxlength="160"
+										placeholder="用一两句话概括文章，会显示在列表和分享卡片上。"
+									/>
+								</div>
 
-			<div class="pager">
-				<el-pagination
-					v-model:current-page="query.page"
-					v-model:page-size="query.size"
-					:total="total"
-					:layout="'total, sizes, prev, pager, next'"
-					@current-change="load"
-					@size-change="load"
-				/>
-			</div>
-		</el-card>
+								<!-- Slug -->
+								<div class="ae-field">
+									<div class="ae-label">
+										<span>URL 别名 (Slug)</span>
+										<span class="ae-hint">留空自动生成</span>
+									</div>
+									<el-input v-model="langs[l.value].slug" placeholder="how-to-redesign-admin" />
+								</div>
 
-		<!-- 编辑抽屉 -->
-		<el-drawer v-model="editVisible" :title="form.id ? '编辑文章' : '新增文章'" size="820px">
-			<el-form :model="form" label-width="90px">
-				<el-row :gutter="12">
-					<el-col :span="12">
-						<el-form-item label="所属栏目">
-							<el-select v-model="form.channelId" style="width: 100%">
+								<div class="ae-divider"></div>
+
+								<!-- 正文 -->
+								<div class="ae-field">
+									<div class="ae-label">
+										<span>正文</span>
+										<span class="ae-hint">支持富文本 / HTML</span>
+									</div>
+									<cl-editor-tinymce
+										v-model="langs[l.value].content"
+										:height="460"
+										class="ae-content-editor"
+									/>
+								</div>
+
+								<!-- SEO -->
+								<div class="ae-field">
+									<div class="ae-label">
+										<span>搜索优化 SEO</span>
+										<span class="ae-hint">JSON，可选</span>
+									</div>
+									<el-input
+										v-model="langs[l.value].seo"
+										type="textarea"
+										:rows="3"
+										placeholder='JSON，如 {"title":"xx","description":"xx"}'
+									/>
+								</div>
+							</el-tab-pane>
+						</el-tabs>
+					</div>
+				</section>
+
+				<!-- 右侧设置栏 -->
+				<aside class="ae-aside">
+					<!-- 发布设置 -->
+					<div class="ae-panel">
+						<div class="ae-panel-head">
+							<h3>发布设置</h3>
+							<span class="ae-pill" :class="statusClass(form.status)">{{ statusLabel(form.status) }}</span>
+						</div>
+						<div class="ae-field">
+							<div class="ae-label"><span>所属栏目 <em class="ae-req">*</em></span></div>
+							<el-select v-model="form.channelId" style="width: 100%" placeholder="请选择栏目">
 								<el-option v-for="c in channelOptions" :key="c.id" :label="c.name || c.code" :value="c.id" />
 							</el-select>
-						</el-form-item>
-					</el-col>
-					<el-col :span="12">
-						<el-form-item label="文章类型">
+						</div>
+						<div class="ae-field">
+							<div class="ae-label"><span>文章类型</span></div>
 							<el-select v-model="form.type" style="width: 100%">
 								<el-option label="普通文章" value="article" />
 								<el-option label="单页" value="page" />
 								<el-option label="外链" value="link" />
 							</el-select>
-						</el-form-item>
-					</el-col>
-				</el-row>
-				<el-row :gutter="12">
-					<el-col :span="12">
-						<el-form-item label="作者">
-							<el-input v-model="form.author" />
-						</el-form-item>
-					</el-col>
-					<el-col :span="12">
-						<el-form-item label="封面">
-							<el-input v-model="form.cover" placeholder="图片地址" />
-						</el-form-item>
-					</el-col>
-				</el-row>
-				<el-row :gutter="12">
-					<el-col :span="8">
-						<el-form-item label="置顶">
+						</div>
+						<div class="ae-field">
+							<div class="ae-label"><span>作者</span></div>
+							<el-input v-model="form.author" placeholder="请输入作者" />
+						</div>
+						<div class="ae-meta">
+							<span class="ae-meta-label">发布时间</span>
+							<span class="ae-meta-val">{{ form.publishedAt ? formatDate(form.publishedAt) : '尚未发布' }}</span>
+						</div>
+					</div>
+
+					<!-- 展示设置 -->
+					<div class="ae-panel">
+						<div class="ae-panel-head">
+							<h3>展示设置</h3>
+						</div>
+						<div class="ae-switch-row">
+							<span>置顶</span>
 							<el-switch v-model="form.isTop" :active-value="1" :inactive-value="0" />
-						</el-form-item>
-					</el-col>
-					<el-col :span="8">
-						<el-form-item label="推荐">
+						</div>
+						<div class="ae-switch-row">
+							<span>推荐</span>
 							<el-switch v-model="form.isRecommend" :active-value="1" :inactive-value="0" />
-						</el-form-item>
-					</el-col>
-					<el-col :span="8">
-						<el-form-item label="排序">
-							<el-input-number v-model="form.orderNum" :min="1" />
-						</el-form-item>
-					</el-col>
-				</el-row>
-			</el-form>
+						</div>
+						<div class="ae-field">
+							<div class="ae-label"><span>排序</span></div>
+							<el-input-number v-model="form.orderNum" :min="1" style="width: 100%" />
+						</div>
+					</div>
 
-			<el-tabs v-model="activeLang" class="lang-tabs">
-				<el-tab-pane v-for="l in langOptions" :key="l.value" :label="l.label" :name="l.value">
-					<el-form label-width="90px">
-						<el-form-item label="标题">
-							<el-input v-model="langs[l.value].title" />
-						</el-form-item>
-						<el-form-item label="摘要">
-							<el-input v-model="langs[l.value].summary" type="textarea" :rows="2" />
-						</el-form-item>
-						<el-form-item label="Slug">
-							<el-input v-model="langs[l.value].slug" />
-						</el-form-item>
-						<el-form-item label="内容">
-							<el-input v-model="langs[l.value].content" type="textarea" :rows="10" />
-						</el-form-item>
-						<el-form-item label="SEO">
-							<el-input v-model="langs[l.value].seo" type="textarea" :rows="2" placeholder="JSON，如 {&quot;title&quot;:&quot;xx&quot;}" />
-						</el-form-item>
-					</el-form>
-				</el-tab-pane>
-			</el-tabs>
+					<!-- 封面 -->
+					<div class="ae-panel">
+						<div class="ae-panel-head">
+							<h3>封面</h3>
+						</div>
+						<div class="ae-field">
+							<el-input v-model="form.cover" placeholder="图片地址" />
+						</div>
+						<img v-if="form.cover" :src="form.cover" class="ae-cover-img" alt="封面预览" />
+					</div>
+				</aside>
+			</div>
+		</div>
 
-			<template #footer>
-				<el-button @click="editVisible = false">取消</el-button>
-				<el-button type="primary" :loading="saving" @click="save">保存</el-button>
-			</template>
-		</el-drawer>
+		<!-- ================= 列表页 ================= -->
+		<div v-else class="p-3">
+			<cms-site-switch @change="onSiteChange" />
+
+			<el-card shadow="never">
+				<div class="toolbar">
+					<el-select v-model="query.channelId" placeholder="全部栏目" clearable style="width: 180px" @change="load">
+						<el-option v-for="c in channelOptions" :key="c.id" :label="c.name || c.code" :value="c.id" />
+					</el-select>
+					<el-select v-model="query.status" placeholder="全部状态" clearable style="width: 150px" @change="load">
+						<el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
+					</el-select>
+					<el-input v-model="query.keyWord" placeholder="搜索标题" clearable style="width: 200px" @keyup.enter="load" />
+					<el-button type="primary" @click="load">查询</el-button>
+					<el-button @click="openAdd">新增文章</el-button>
+				</div>
+
+				<el-table v-loading="loading" :data="list" border>
+					<el-table-column prop="title" label="标题" min-width="240" show-overflow-tooltip />
+					<el-table-column prop="channelName" label="栏目" min-width="120" />
+					<el-table-column label="状态" width="120">
+						<template #default="{ row }">
+							<el-tag :type="statusTag(row.status)" effect="plain">
+								{{ statusLabel(row.status) }}
+							</el-tag>
+						</template>
+					</el-table-column>
+					<el-table-column label="推荐" width="90">
+						<template #default="{ row }">
+							<el-tag v-if="row.isRecommend" type="warning" effect="plain">推荐</el-tag>
+							<span v-else>-</span>
+						</template>
+					</el-table-column>
+					<el-table-column prop="publishedAt" label="发布时间" min-width="170" />
+					<el-table-column prop="createTime" label="创建时间" min-width="170" />
+					<el-table-column label="操作" width="300" fixed="right">
+						<template #default="{ row }">
+							<el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+							<el-dropdown trigger="click" @command="(cmd: string) => doAction(row, cmd)">
+								<el-button link type="primary">
+									流转<el-icon><arrow-down /></el-icon>
+								</el-button>
+								<template #dropdown>
+									<el-dropdown-menu>
+										<el-dropdown-item v-for="a in actionsFor(row.status)" :key="a.action" :command="a.action">
+											{{ a.label }}
+										</el-dropdown-item>
+									</el-dropdown-menu>
+								</template>
+							</el-dropdown>
+							<el-button link type="primary" @click="openVersions(row)">版本</el-button>
+							<el-button link type="primary" @click="openDistribute(row)">分发</el-button>
+						</template>
+					</el-table-column>
+				</el-table>
+
+				<div class="pager">
+					<el-pagination
+						v-model:current-page="query.page"
+						v-model:page-size="query.size"
+						:total="total"
+						:layout="'total, sizes, prev, pager, next'"
+						@current-change="load"
+						@size-change="load"
+					/>
+				</div>
+			</el-card>
+		</div>
 
 		<!-- 版本抽屉 -->
 		<el-drawer v-model="versionVisible" title="版本历史" size="520px">
@@ -180,16 +276,31 @@
 <script lang="ts" setup>
 defineOptions({ name: 'cms-article' });
 
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { ArrowDown } from '@element-plus/icons-vue';
+import { ArrowDown, ArrowLeft } from '@element-plus/icons-vue';
 import { useCool } from '/@/cool';
 import CmsSiteSwitch from '../components/site-switch.vue';
 import { useCmsSite } from '../hooks/use-cms-site';
+import { useCmsLang } from '../hooks/use-cms-lang';
 
 const { service } = useCool();
 const api = (service as any).cms.article;
 const { sites, currentId } = useCmsSite();
+const { langOptions, isEmpty, fallbackOf } = useCmsLang();
+
+// 当前站点已启用语言（用于字典为空时按站点 langs 兜底，AC-4）
+const siteLangs = computed<string[]>(() => {
+	const site = sites.value.find((s: any) => s.id === currentId.value);
+	return ((site?.langs as string[]) || []).filter(Boolean);
+});
+
+// 语言 tab：字典优先；字典为空时按站点 langs 兜底，站点也为空才回退内置 zh-cn（AC-4）
+const displayLangs = computed<{ label: string; value: string }[]>(() =>
+	langOptions.value.length
+		? langOptions.value
+		: fallbackOf(siteLangs.value).map(code => ({ label: code, value: code }))
+);
 
 const list = ref<any[]>([]);
 const total = ref(0);
@@ -198,12 +309,6 @@ const saving = ref(false);
 const channelOptions = ref<any[]>([]);
 
 const query = reactive<any>({ page: 1, size: 10, channelId: '', status: '', keyWord: '' });
-
-const langOptions = [
-	{ label: '简体中文', value: 'zh-cn' },
-	{ label: 'English', value: 'en' },
-	{ label: '日本語', value: 'ja' }
-];
 
 const statusOptions = [
 	{ label: '草稿', value: 0 },
@@ -244,7 +349,7 @@ function actionsFor(status: number) {
 }
 
 function statusLabel(v: number) {
-	return statusOptions.find(s => s.value === v)?.label || '未知';
+	return statusOptions.find(s => s.value === v)?.label || '草稿';
 }
 
 function statusTag(v: number) {
@@ -258,6 +363,27 @@ function statusTag(v: number) {
 		6: 'warning'
 	};
 	return map[v] || 'info';
+}
+
+function statusClass(v: number) {
+	const map: Record<number, string> = {
+		0: 'is-draft',
+		1: 'is-pending',
+		2: 'is-pub',
+		3: 'is-offline',
+		4: 'is-reject',
+		5: 'is-sched',
+		6: 'is-sched'
+	};
+	return map[v] || 'is-draft';
+}
+
+function formatDate(d: any) {
+	if (!d) return '';
+	const date = new Date(d);
+	if (isNaN(date.getTime())) return String(d);
+	const p = (n: number) => String(n).padStart(2, '0');
+	return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())} ${p(date.getHours())}:${p(date.getMinutes())}`;
 }
 
 async function loadChannels() {
@@ -306,7 +432,11 @@ const form = ref<any>({});
 const langs = reactive<any>({});
 
 function resetLangs(data?: any) {
-	for (const l of langOptions) {
+	// 语言选项：字典优先，空字典按站点 langs 兜底（displayLangs 已封装）
+	const opts = displayLangs.value;
+	const keep: Record<string, boolean> = {};
+	for (const l of opts) {
+		keep[l.value] = true;
 		const row = data?.[l.value] || {};
 		langs[l.value] = {
 			title: row.title || '',
@@ -316,6 +446,20 @@ function resetLangs(data?: any) {
 			seo: row.seo ? JSON.stringify(row.seo) : ''
 		};
 	}
+	// 清掉不在当前语言列表里的旧键，避免 tab 与数据错位
+	for (const key of Object.keys(langs)) {
+		if (!keep[key]) {
+			delete langs[key];
+		}
+	}
+}
+
+// 正文空判定：剥掉 html 标签与空白实体后长度为 0 视为空（避免 <p><br></p> 被当作有内容）
+function isEmptyHtml(html: any): boolean {
+	if (!html) return true;
+	return String(html)
+		.replace(/<[^>]*>/g, '')
+		.replace(/&nbsp;|&#160;|\s/g, '').length === 0;
 }
 
 function openAdd() {
@@ -325,12 +469,13 @@ function openAdd() {
 		type: 'article',
 		author: '',
 		cover: '',
+		status: 0,
 		isTop: 0,
 		isRecommend: 0,
 		orderNum: 1
 	};
 	resetLangs();
-	activeLang.value = 'zh-cn';
+	activeLang.value = displayLangs.value[0]?.value || 'zh-cn';
 	editVisible.value = true;
 }
 
@@ -342,7 +487,7 @@ async function openEdit(row: any) {
 		map[r.lang] = r;
 	}
 	resetLangs(map);
-	activeLang.value = 'zh-cn';
+	activeLang.value = displayLangs.value[0]?.value || 'zh-cn';
 	editVisible.value = true;
 }
 
@@ -350,9 +495,10 @@ async function save() {
 	saving.value = true;
 	try {
 		const payloadLangs: any = {};
-		for (const l of langOptions) {
+		for (const l of displayLangs.value) {
 			const item = langs[l.value];
-			if (!item.title && !item.content) continue;
+			if (!item) continue;
+			if (!item.title && isEmptyHtml(item.content)) continue;
 			let seo = null;
 			try {
 				seo = item.seo ? JSON.parse(item.seo) : null;
@@ -440,6 +586,24 @@ onMounted(async () => {
 </script>
 
 <style lang="scss" scoped>
+/* ===== 极简白 · 设计变量 ===== */
+.cms-article {
+	height: 100%;
+	overflow: auto;
+
+	--ae-bg: #fafaf9;
+	--ae-card: #ffffff;
+	--ae-text: #18181b;
+	--ae-muted: #6b6b73;
+	--ae-weak: #a1a1aa;
+	--ae-line: #e4e4e7;
+	--ae-line-strong: #d4d4d8;
+	--ae-accent: #2563eb;
+	--ae-accent-soft: rgba(37, 99, 235, 0.08);
+	--ae-radius: 14px;
+	--ae-shadow: 0 1px 2px rgba(24, 24, 27, 0.06);
+}
+
 .toolbar {
 	display: flex;
 	gap: 8px;
@@ -451,12 +615,310 @@ onMounted(async () => {
 	justify-content: flex-end;
 	margin-top: 12px;
 }
-.lang-tabs {
-	margin-top: 8px;
-}
 .version-item {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+}
+
+/* ===== 整页编辑视图 ===== */
+.ae-shell {
+	display: flex;
+	flex-direction: column;
+	min-height: 100%;
+	background: var(--ae-bg);
+	border-radius: 14px;
+	overflow: hidden;
+}
+
+.ae-topbar {
+	position: sticky;
+	top: 0;
+	z-index: 10;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 12px 22px;
+	background: var(--ae-card);
+	border-bottom: 1px solid var(--ae-line);
+}
+
+.ae-topbar-left {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-width: 0;
+}
+
+.ae-back {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 34px;
+	border: 1px solid var(--ae-line);
+	background: #fff;
+	border-radius: 9px;
+	color: var(--ae-text);
+	cursor: pointer;
+	font-size: 15px;
+	transition: background 0.15s;
+}
+.ae-back:hover {
+	background: #f4f4f5;
+}
+
+.ae-crumb {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13.5px;
+	color: var(--ae-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	i {
+		font-style: normal;
+		color: var(--ae-line-strong);
+	}
+	b {
+		color: var(--ae-text);
+		font-weight: 600;
+	}
+}
+
+.ae-topbar-actions {
+	display: flex;
+	gap: 10px;
+	flex-shrink: 0;
+}
+
+.ae-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 320px;
+	gap: 22px;
+	padding: 22px;
+	align-items: start;
+}
+
+.ae-card {
+	background: var(--ae-card);
+	border: 1px solid var(--ae-line);
+	border-radius: var(--ae-radius);
+	box-shadow: var(--ae-shadow);
+	padding: 6px 24px 26px;
+}
+
+.ae-aside {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	position: sticky;
+	top: 78px;
+}
+
+.ae-panel {
+	background: var(--ae-card);
+	border: 1px solid var(--ae-line);
+	border-radius: var(--ae-radius);
+	box-shadow: var(--ae-shadow);
+	padding: 16px 18px 18px;
+}
+
+.ae-panel-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-bottom: 12px;
+	margin-bottom: 4px;
+	border-bottom: 1px solid var(--ae-line);
+	h3 {
+		margin: 0;
+		font-size: 14px;
+		font-weight: 600;
+		color: var(--ae-text);
+		letter-spacing: -0.01em;
+	}
+}
+
+.ae-field {
+	margin-top: 15px;
+}
+
+.ae-label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin-bottom: 7px;
+	font-size: 12.5px;
+	color: var(--ae-muted);
+}
+.ae-req {
+	color: #dc2626;
+	font-style: normal;
+}
+.ae-count {
+	color: var(--ae-weak);
+	font-variant-numeric: tabular-nums;
+}
+.ae-hint {
+	color: var(--ae-weak);
+	font-size: 12px;
+}
+
+.ae-divider {
+	height: 1px;
+	background: var(--ae-line);
+	margin: 22px 0;
+}
+
+.ae-switch-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: 10px 0;
+	font-size: 13px;
+	color: var(--ae-text);
+	&:not(:last-child) {
+		border-bottom: 1px solid var(--ae-line);
+	}
+}
+
+.ae-meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: 16px;
+	padding-top: 13px;
+	border-top: 1px solid var(--ae-line);
+	font-size: 12.5px;
+}
+.ae-meta-label {
+	color: var(--ae-muted);
+}
+.ae-meta-val {
+	color: var(--ae-text);
+	font-variant-numeric: tabular-nums;
+}
+
+.ae-cover-img {
+	display: block;
+	width: 100%;
+	margin-top: 12px;
+	border-radius: 10px;
+	border: 1px solid var(--ae-line);
+	object-fit: cover;
+	max-height: 160px;
+}
+
+/* 状态 pill */
+.ae-pill {
+	font-size: 12px;
+	padding: 2px 10px;
+	border-radius: 999px;
+	font-weight: 500;
+	line-height: 1.6;
+}
+.ae-pill.is-draft,
+.ae-pill.is-offline {
+	background: #f4f4f5;
+	color: #6b6b73;
+}
+.ae-pill.is-pending {
+	background: #fef3c7;
+	color: #92400e;
+}
+.ae-pill.is-pub {
+	background: #dcfce7;
+	color: #166534;
+}
+.ae-pill.is-reject {
+	background: #fee2e2;
+	color: #b91c1c;
+}
+.ae-pill.is-sched {
+	background: var(--ae-accent-soft);
+	color: var(--ae-accent);
+}
+
+/* ===== Element Plus 覆写（仅作用于本页） ===== */
+:deep(.ae-primary) {
+	--el-button-bg-color: #18181b;
+	--el-button-border-color: #18181b;
+	--el-button-hover-bg-color: #27272a;
+	--el-button-hover-border-color: #27272a;
+	--el-button-active-bg-color: #000;
+	--el-button-active-border-color: #000;
+}
+
+:deep(.el-input__wrapper),
+:deep(.el-textarea__inner),
+:deep(.el-select__wrapper),
+:deep(.el-input-number .el-input__wrapper) {
+	border-radius: 10px;
+	box-shadow: 0 0 0 1px var(--ae-line) inset;
+	background: #fff;
+}
+
+:deep(.el-input__wrapper.is-focus),
+:deep(.el-textarea__inner:focus),
+:deep(.el-select__wrapper.is-focused),
+:deep(.el-input-number .el-input__wrapper.is-focus) {
+	box-shadow:
+		0 0 0 1px var(--ae-accent) inset,
+		0 0 0 3px var(--ae-accent-soft);
+}
+
+:deep(.ae-title-input .el-input__wrapper) {
+	padding: 8px 14px;
+}
+:deep(.ae-title-input .el-input__inner) {
+	font-size: 22px;
+	font-weight: 600;
+	letter-spacing: -0.02em;
+	color: var(--ae-text);
+	height: 44px;
+}
+:deep(.ae-title-input .el-input__inner::placeholder) {
+	color: var(--ae-weak);
+	font-weight: 500;
+}
+
+:deep(.ae-content-editor) {
+	border-radius: 10px;
+	overflow: hidden;
+}
+:deep(.ae-content-editor .tox-tinymce) {
+	border-radius: 10px;
+	border-color: var(--ae-line);
+}
+
+/* Tab 样式 */
+:deep(.ae-lang-tabs .el-tabs__nav-wrap::after) {
+	height: 1px;
+	background: var(--ae-line);
+}
+:deep(.ae-lang-tabs .el-tabs__item) {
+	height: 46px;
+	font-size: 14px;
+	color: var(--ae-muted);
+}
+:deep(.ae-lang-tabs .el-tabs__item.is-active) {
+	color: var(--ae-text);
+	font-weight: 600;
+}
+:deep(.ae-lang-tabs .el-tabs__active-bar) {
+	height: 2px;
+	background: var(--ae-text);
+}
+
+@media (max-width: 1120px) {
+	.ae-body {
+		grid-template-columns: 1fr;
+	}
+	.ae-aside {
+		position: static;
+	}
 }
 </style>
