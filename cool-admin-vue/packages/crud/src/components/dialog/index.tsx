@@ -57,7 +57,9 @@ export default defineComponent({
 			default: true
 		},
 		// 背景透明
-		transparent: Boolean
+		transparent: Boolean,
+		// 层级（如 tinymce 弹层为 3000 时，文件空间需更高）
+		zIndex: Number
 	},
 
 	emits: ["update:modelValue", "fullscreen-change"],
@@ -240,9 +242,10 @@ export default defineComponent({
 					show-close={false}
 					append-to-body
 					fullscreen={isFullscreen.value}
+					{...(props.zIndex ? { "z-index": props.zIndex } : {})}
 					v-model={visible.value}
 					onClose={onClose}
-				/>,
+				/>
 				{},
 				{
 					header() {

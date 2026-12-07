@@ -20,6 +20,7 @@
 		:scrollbar="false"
 		:close-on-click-modal="false"
 		:close-on-press-escape="false"
+		:z-index="zIndex"
 	>
 		<space-inner :ref="setRefs('inner')" v-bind="config" @confirm="confirm" />
 
@@ -74,7 +75,9 @@ const props = defineProps({
 	showList: {
 		type: Boolean,
 		default: true
-	}
+	},
+	// 弹窗层级（tinymce 等场景需 ≥ 3000）
+	zIndex: Number
 });
 
 const emit = defineEmits(['update:modelValue', 'change', 'confirm']);

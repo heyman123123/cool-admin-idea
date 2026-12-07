@@ -15,6 +15,9 @@
     "pretty": true,
     "declaration": false,
     "noImplicitAny": false,
+    // Midway / TypeORM 用装饰器注入属性，不在构造函数赋值
+    "strictPropertyInitialization": false,
+    "useDefineForClassFields": false,
     "typeRoots": [
       "typings",
       "./node_modules/@types",
