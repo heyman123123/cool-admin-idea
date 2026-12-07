@@ -17,6 +17,8 @@ export default [
 			'**/coverage/**',
 			'**/packages/**',
 			'**/build/**',
+			// public/ 为静态资源原样拷贝目录（含 tinymce 第三方压缩产物），非本项目源码，不纳入 lint
+			'**/public/**',
 		],
 	},
 
