@@ -1240,43 +1240,6 @@ declare namespace Eps {
 		[key: string]: any;
 	}
 
-	interface CmsSiteUserEntity {
-		/**
-		 * ID
-		 */
-		id?: number;
-
-		/**
-		 * 用户ID
-		 */
-		userId?: number;
-
-		/**
-		 * 站点ID
-		 */
-		siteId?: number;
-
-		/**
-		 * 角色
-		 */
-		role?: string;
-
-		/**
-		 * 创建时间
-		 */
-		createTime?: string;
-
-		/**
-		 * 更新时间
-		 */
-		updateTime?: string;
-
-		/**
-		 * 任意键值
-		 */
-		[key: string]: any;
-	}
-
 	interface DictInfoEntity {
 		/**
 		 * ID
@@ -2608,11 +2571,6 @@ declare namespace Eps {
 	interface CmsSitePageResponse {
 		pagination: PagePagination;
 		list: CmsSiteEntity[];
-	}
-
-	interface CmsSite_userPageResponse {
-		pagination: PagePagination;
-		list: CmsSiteUserEntity[];
 	}
 
 	interface DictInfoPageResponse {
@@ -4011,78 +3969,6 @@ declare namespace Eps {
 		request: Request;
 	}
 
-	interface CmsSite_user {
-		/**
-		 * 覆盖授权某站点的用户
-		 */
-		assign(data?: any): Promise<any>;
-
-		/**
-		 * 删除
-		 */
-		delete(data?: any): Promise<any>;
-
-		/**
-		 * 修改
-		 */
-		update(data?: any): Promise<any>;
-
-		/**
-		 * 站点授权用户列表
-		 */
-		users(data?: any): Promise<any>;
-
-		/**
-		 * 单个信息
-		 */
-		info(data?: any): Promise<CmsSiteUserEntity>;
-
-		/**
-		 * 列表查询
-		 */
-		list(data?: any): Promise<CmsSiteUserEntity[]>;
-
-		/**
-		 * 分页查询
-		 */
-		page(data?: any): Promise<CmsSite_userPageResponse>;
-
-		/**
-		 * 新增
-		 */
-		add(data?: any): Promise<any>;
-
-		/**
-		 * 权限标识
-		 */
-		permission: {
-			assign: string;
-			delete: string;
-			update: string;
-			users: string;
-			info: string;
-			list: string;
-			page: string;
-			add: string;
-		};
-
-		/**
-		 * 权限状态
-		 */
-		_permission: {
-			assign: boolean;
-			delete: boolean;
-			update: boolean;
-			users: boolean;
-			info: boolean;
-			list: boolean;
-			page: boolean;
-			add: boolean;
-		};
-
-		request: Request;
-	}
-
 	interface DictInfo {
 		/**
 		 * 删除
@@ -5270,13 +5156,7 @@ declare namespace Eps {
 				user: BaseSysUser;
 			};
 		};
-		cms: {
-			article: CmsArticle;
-			channel: CmsChannel;
-			model: CmsModel;
-			site: CmsSite;
-			site_user: CmsSite_user;
-		};
+		cms: { article: CmsArticle; channel: CmsChannel; model: CmsModel; site: CmsSite };
 		dict: { info: DictInfo; type: DictType };
 		pay: {
 			account: PayAccount;
