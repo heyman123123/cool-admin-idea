@@ -24,6 +24,14 @@
 					:width="220"
 				/>
 			</cl-filter>
+			<cl-filter label="状态">
+				<cl-select
+					prop="status"
+					:options="statusOptions"
+					clearable
+					:width="140"
+				/>
+			</cl-filter>
 			<cl-search-key placeholder="搜索用户名、手机、邮箱或昵称" :width="260" />
 		</cl-row>
 
@@ -61,6 +69,21 @@ const statusOptions = [
 	{ label: '禁用', value: 0, type: 'info' },
 	{ label: '启用', value: 1, type: 'success' }
 ];
+
+// 列表脱敏（DESIGN S25）：手机 138****1234，邮箱 a***@example.com
+function maskPhone(value?: string | null) {
+	const phone = String(value || '').trim();
+	if (!phone) return '—';
+	return phone.length >= 7 ? `${phone.slice(0, 3)}****${phone.slice(-4)}` : phone;
+}
+
+function maskEmail(value?: string | null) {
+	const email = String(value || '').trim();
+	if (!email) return '—';
+	const [local, domain] = email.split('@');
+	if (!domain) return email;
+	return `${local.slice(0, 1)}***@${domain}`;
+}
 
 function showError(error: any, fallback: string) {
 	errorMessage.value = error?.message || fallback;
@@ -123,8 +146,19 @@ const Table = useTable({
 		},
 		{ label: '用户名', prop: 'username', minWidth: 140 },
 		{ label: '昵称', prop: 'nickname', minWidth: 130 },
-		{ label: '手机', prop: 'phone', minWidth: 140 },
-		{ label: '邮箱', prop: 'email', minWidth: 190, showOverflowTooltip: true },
+		{
+			label: '手机',
+			prop: 'phone',
+			minWidth: 140,
+			formatter: (_row: any, _column: any, value: string) => maskPhone(value)
+		},
+		{
+			label: '邮箱',
+			prop: 'email',
+			minWidth: 190,
+			showOverflowTooltip: true,
+			formatter: (_row: any, _column: any, value: string) => maskEmail(value)
+		},
 		{ label: '状态', prop: 'status', dict: statusOptions, width: 100 },
 		{ label: '最后登录', prop: 'lastLoginTime', width: 170 },
 		{ label: '创建时间', prop: 'createTime', width: 170 },
