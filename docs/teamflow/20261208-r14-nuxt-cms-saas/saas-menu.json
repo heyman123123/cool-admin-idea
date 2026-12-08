@@ -1,0 +1,14 @@
+[
+  {
+    "name": "站点会员",
+    "router": "/saas/member",
+    "perms": null,
+    "type": 1,
+    "icon": "icon-user",
+    "orderNum": 9,
+    "viewPath": "modules/saas/views/member.vue",
+    "keepAlive": true,
+    "isShow": true,
+    "childMenus": []
+  }
+]
