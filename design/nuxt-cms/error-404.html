@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>页面不存在 · 北岸周刊</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="proto-bar">设计原型 · R14 Nuxt 前台 · 404（HTTP 404，非线上实现）</div>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header">
+    <div class="container-shell header-inner">
+      <a class="wordmark" href="home.html">北岸周刊<small>BEI'AN WEEKLY</small></a>
+      <nav class="nav" aria-label="栏目导航">
+        <a href="channel.html">城市</a><a href="channel.html">文化</a><a href="channel.html">商业</a>
+        <a href="channel.html">科技</a><a href="channel.html">生活</a><a href="channel.html">专题</a>
+      </nav>
+      <div class="header-tools">
+        <div class="lang-switch" role="group" aria-label="语言">
+          <button type="button" aria-pressed="true">中</button><button type="button" aria-pressed="false">EN</button>
+        </div>
+        <a class="account-link" href="auth.html">登录</a>
+        <button class="menu-btn" type="button" aria-label="打开菜单">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="container-shell">
+    <div class="error-page">
+      <div>
+        <p class="error-code" aria-hidden="true">404</p>
+        <h1>页面走丢了</h1>
+        <p>链接可能已失效，或内容已经下线。</p>
+        <div class="error-actions">
+          <a class="btn btn-primary" href="home.html">回首页</a>
+          <a class="btn btn-secondary" href="channel.html">浏览栏目</a>
+        </div>
+        <nav class="channel-strip" style="justify-content:center;padding-bottom:0" aria-label="推荐栏目">
+          <a class="chip" href="channel.html">城市</a>
+          <a class="chip" href="channel.html">文化</a>
+          <a class="chip" href="channel.html">商业</a>
+          <a class="chip" href="channel.html">科技</a>
+        </nav>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer" style="margin-top:0">
+    <div class="container-shell footer-copy" style="padding-block:24px">© 2026 北岸周刊</div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>城市 · 北岸周刊</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="proto-bar">设计原型 · R14 Nuxt 前台 · 栏目列表页（非线上实现）</div>
+  <a class="skip-link" href="#main">跳到正文</a>
+
+  <header class="site-header">
+    <div class="container-shell header-inner">
+      <a class="wordmark" href="home.html">北岸周刊<small>BEI'AN WEEKLY</small></a>
+      <nav class="nav" aria-label="栏目导航">
+        <a href="channel.html" aria-current="page">城市</a>
+        <a href="channel.html">文化</a><a href="channel.html">商业</a>
+        <a href="channel.html">科技</a><a href="channel.html">生活</a><a href="channel.html">专题</a>
+      </nav>
+      <div class="header-tools">
+        <div class="lang-switch" role="group" aria-label="语言">
+          <button type="button" aria-pressed="true">中</button><button type="button" aria-pressed="false">EN</button>
+        </div>
+        <a class="account-link" href="auth.html">登录</a>
+        <button class="menu-btn" type="button" aria-label="打开菜单">☰</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="container-shell">
+    <nav class="breadcrumb" aria-label="面包屑">
+      <a href="home.html">首页</a><span class="sep">/</span><span aria-current="page">城市</span>
+    </nav>
+
+    <header class="channel-head">
+      <h1>城市</h1>
+      <p class="dek">记录一座城市如何生长、修补与自我更新：从街巷到岸线，从通勤到日常。</p>
+      <nav class="sub-tabs" aria-label="子栏目">
+        <a href="channel.html" aria-current="page">全部</a>
+        <a href="channel.html">城市观察</a>
+        <a href="channel.html">街区</a>
+        <a href="channel.html">交通</a>
+      </nav>
+    </header>
+
+    <section class="rows" aria-label="文章列表">
+      <article class="row-story">
+        <a href="article.html" tabindex="-1" aria-hidden="true"><div class="cover-frame ratio-16x10"><div class="ph ph-1"><span>城市</span></div></div></a>
+        <div>
+          <span class="kicker">封面故事</span>
+          <h2><a href="article.html">城市更新之后，老码头为什么又活了过来</a></h2>
+          <p>当仓库变成剧场、缆桩变成座椅，一条被遗忘二十年的岸线重新被人流填满。我们跟着三位长期居住者，重走了一遍这条从货运到散步的路线。</p>
+          <p class="meta">陈屿<span class="dot">·</span>2026-12-08</p>
+        </div>
+      </article>
+      <article class="row-story">
+        <a href="article.html" tabindex="-1" aria-hidden="true"><div class="cover-frame ratio-16x10"><div class="ph ph-3"><span>城市</span></div></div></a>
+        <div>
+          <span class="kicker">街区</span>
+          <h2><a href="article.html">一条公交线的改道，改变了什么</a></h2>
+          <p>通勤时间少了七分钟，沿线小店多了两成客人。交通调整背后，是一整条街的作息被重新安排。</p>
+          <p class="meta">周舟<span class="dot">·</span>2026-12-05</p>
+        </div>
+      </article>
+      <article class="row-story">
+        <a href="article.html" tabindex="-1" aria-hidden="true"><div class="cover-frame ratio-16x10"><div class="ph ph-2"><span>城市</span></div></div></a>
+        <div>
+          <span class="kicker">城市观察</span>
+          <h2><a href="article.html">沿海三城：同一场雨，三种应对</a></h2>
+          <p>排水系统之外，决定城市韧性的还有谁在值班、谁在做决定、谁被提前通知。</p>
+          <p class="meta">林晚<span class="dot">·</span>2026-12-04</p>
+        </div>
+      </article>
+      <article class="row-story">
+        <a href="article.html" tabindex="-1" aria-hidden="true"><div class="cover-frame ratio-16x10"><div class="ph ph-4"><span>城市</span></div></div></a>
+        <div>
+          <span class="kicker">街区</span>
+          <h2><a href="article.html">菜市场搬迁之后，摊主们的第一百天</a></h2>
+          <p>新市场更干净，也更贵。老主顾还在，但走路要多花十二分钟。</p>
+          <p class="meta">何川<span class="dot">·</span>2026-12-02</p>
+        </div>
+      </article>
+      <article class="row-story">
+        <a href="article.html" tabindex="-1" aria-hidden="true"><div class="cover-frame ratio-16x10"><div class="ph ph-1"><span>城市</span></div></div></a>
+        <div>
+          <span class="kicker">交通</span>
+          <h2><a href="article.html">共享单车退场之后，最后三公里怎么办</a></h2>
+          <p>运维成本压垮了投放量，社区巴士和步行道开始接住这部分需求。</p>
+          <p class="meta">陈屿<span class="dot">·</span>2026-12-01</p>
+        </div>
+      </article>
+      <article class="row-story">
+        <a href="article.html" tabindex="-1" aria-hidden="true"><div class="cover-frame ratio-16x10"><div class="ph ph-2"><span>城市</span></div></div></a>
+        <div>
+          <span class="kicker">城市观察</span>
+          <h2><a href="article.html">老小区加装电梯，为什么总卡在二楼</a></h2>
+          <p>一部电梯背后是采光、噪音与费用的漫长协商，也是一次邻里关系的重新定价。</p>
+          <p class="meta">周舟<span class="dot">·</span>2026-11-30</p>
+        </div>
+      </article>
+    </section>
+
+    <nav class="pagination" aria-label="分页">
+      <span aria-hidden="true">‹</span>
+      <a href="channel.html" aria-current="page">1</a>
+      <a href="channel.html">2</a>
+      <a href="channel.html">3</a>
+      <span class="gap">…</span>
+      <a href="channel.html">8</a>
+      <a href="channel.html" aria-label="下一页">›</a>
+    </nav>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container-shell footer-inner">
+      <div class="footer-brand">北岸周刊</div>
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="channel.html">城市</a><a href="channel.html">文化</a><a href="channel.html">商业</a>
+        <a href="channel.html">科技</a><a href="channel.html">生活</a><a href="auth.html">会员登录</a>
+      </nav>
+    </div>
+    <div class="container-shell footer-copy">© 2026 北岸周刊 · 本站内容经 SSR 直出</div>
+  </footer>
+</body>
+</html>
