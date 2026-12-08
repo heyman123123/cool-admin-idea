@@ -72,4 +72,12 @@ export class AiUsageLogEntity extends BaseEntity {
 
   @Column({ comment: '客户端 IP', length: 64, nullable: true })
   clientIp: string;
+
+  @Column({
+    comment: '是否测试调用（渠道探活 / 带 X-AI-Test 的网关请求）',
+    type: 'tinyint',
+    dict: ['否', '是'],
+    default: 0,
+  })
+  isTest: number;
 }

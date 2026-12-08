@@ -42,11 +42,54 @@ export interface AiChatStreamResult {
   firstTokenMs: number;
 }
 
+/** 上游额度窗口（Magpie / 兼容厂商） */
+export interface AiQuotaWindow {
+  name: string;
+  used?: number;
+  remaining?: number;
+  display?: string;
+  balance?: number | string | null;
+  unit?: string;
+  resetsAt?: string | null;
+  unlimited?: boolean;
+}
+
+/** 上游额度条目 */
+export interface AiQuotaItem {
+  provider?: string;
+  name?: string;
+  kind?: string;
+  user?: string;
+  plan?: string;
+  balance?: string | null;
+  windows: AiQuotaWindow[];
+}
+
+/** 上游计量快照（用量 + 剩余额度） */
+export interface AiVendorMeter {
+  /** Magpie 等网关周期用量；无则 null */
+  usage: {
+    period?: string;
+    calls?: number;
+    input?: number;
+    output?: number;
+    totalTokens?: number;
+    cost?: number;
+    credits?: number;
+  } | null;
+  quotas: AiQuotaItem[];
+  /** 列表/检测结果用的一行摘要 */
+  summary: string;
+  source?: string;
+}
+
 /** 连通性测试结果 */
 export interface AiTestConnectResult {
   ok: boolean;
   latencyMs: number;
   error?: string;
+  /** 厂商用量/剩余额度（探测到才有） */
+  meter?: AiVendorMeter | null;
 }
 
 /** 上传文件入参（兼容 Buffer / 临时文件路径 / 流 / midwayjs upload 文件对象） */
@@ -433,15 +476,35 @@ export class AiUpstreamService {
 
   /**
    * 列出上游模型：GET {baseUrl}/models
+   * Magpie 默认只回 chat；传 kind=all 才会带上 image/embedding/video 等
+   * （见 https://usemagpie.ai/docs/integrate ；OpenAI 官方会忽略未知 query）
    */
-  async listModels(channel: AiChannelEntity): Promise<any> {
+  async listModels(
+    channel: AiChannelEntity,
+    options?: { kind?: string }
+  ): Promise<any> {
+    const kind =
+      options && options.kind !== undefined ? options.kind : 'all';
+    const url = joinUpstreamUrl(channel.baseUrl, '/models');
+    const headers = this.buildAuthHeaders(channel);
+    const timeout = this.timeoutOf(channel);
     try {
-      const res = await axios.get(joinUpstreamUrl(channel.baseUrl, '/models'), {
-        headers: this.buildAuthHeaders(channel),
-        timeout: this.timeoutOf(channel),
+      const res = await axios.get(url, {
+        headers,
+        timeout,
+        params: kind ? { kind } : undefined,
       });
       return res.data;
     } catch (e) {
+      // 少数网关不认 kind 参数（400）时回退到无参列表，避免 Magpie 以外源拉空
+      if (kind) {
+        try {
+          const res = await axios.get(url, { headers, timeout });
+          return res.data;
+        } catch {
+          // 回退也失败则走原错误
+        }
+      }
       this.toGatewayError(e);
     }
   }
@@ -517,6 +580,7 @@ export class AiUpstreamService {
 
   /**
    * 连通性测试：解密 Key 调上游 /models，返回 ok/latencyMs/error（不抛异常）。
+   * 成功后额外探测 Magpie `/v1/magpie/usage` + `/v1/magpie/quotas`（有则带回 meter）。
    */
   async testConnect(channel: AiChannelEntity): Promise<AiTestConnectResult> {
     const started = Date.now();
@@ -525,7 +589,9 @@ export class AiUpstreamService {
         headers: this.buildAuthHeaders(channel),
         timeout: Math.min(this.timeoutOf(channel), 15000),
       });
-      return { ok: true, latencyMs: Date.now() - started };
+      const latencyMs = Date.now() - started;
+      const meter = await this.fetchVendorMeter(channel);
+      return { ok: true, latencyMs, meter };
     } catch (e) {
       return {
         ok: false,
@@ -533,6 +599,169 @@ export class AiUpstreamService {
         error: this.errText(e).slice(0, 200),
       };
     }
+  }
+
+  /**
+   * 拉取上游计量/剩余额度（Magpie 优先；不支持则返回 null，不抛异常）
+   * Magpie：`/v1/magpie/usage`、`/v1/magpie/quotas`；baseUrl 是否含 /v1 都会尝试。
+   */
+  async fetchVendorMeter(
+    channel: AiChannelEntity
+  ): Promise<AiVendorMeter | null> {
+    const headers = this.buildAuthHeaders(channel);
+    const timeout = Math.min(this.timeoutOf(channel), 12000);
+    const usage = await this.tryGetFirstJson(
+      this.magpieCandidateUrls(channel.baseUrl, '/magpie/usage'),
+      headers,
+      timeout
+    );
+    const quotasRaw = await this.tryGetFirstJson(
+      this.magpieCandidateUrls(channel.baseUrl, '/magpie/quotas?kept=1'),
+      headers,
+      timeout
+    );
+    if (!usage && !quotasRaw) {
+      return null;
+    }
+    const quotas = this.normalizeQuotas(quotasRaw);
+    const usageNorm = this.normalizeMagpieUsage(usage);
+    const summary = this.buildMeterSummary(usageNorm, quotas);
+    return {
+      usage: usageNorm,
+      quotas,
+      summary,
+      source: 'magpie',
+    };
+  }
+
+  /**
+   * Magpie 路径候选：baseUrl 已带 /v1 时只拼 `/magpie/...`；
+   * 否则同时试 `/v1/magpie/...` 与 `/magpie/...`（/models 无前缀可通，计量接口通常要 /v1）
+   */
+  private magpieCandidateUrls(baseUrl: string, magpiePath: string): string[] {
+    const path = magpiePath.startsWith('/') ? magpiePath : '/' + magpiePath;
+    const base = String(baseUrl || '').replace(/\/+$/, '');
+    const urls = [joinUpstreamUrl(base, path)];
+    if (!/\/v1$/i.test(base)) {
+      urls.unshift(joinUpstreamUrl(base, '/v1' + path));
+    }
+    return Array.from(new Set(urls));
+  }
+
+  private async tryGetFirstJson(
+    urls: string[],
+    headers: Record<string, string>,
+    timeout: number
+  ): Promise<any | null> {
+    for (const url of urls) {
+      const data = await this.tryGetJson(url, headers, timeout);
+      if (data != null) {
+        return data;
+      }
+    }
+    return null;
+  }
+
+  /** GET JSON，非 2xx / 网络错误返回 null */
+  private async tryGetJson(
+    url: string,
+    headers: Record<string, string>,
+    timeout: number
+  ): Promise<any | null> {
+    try {
+      const res = await axios.get(url, { headers, timeout, validateStatus: () => true });
+      if (res.status < 200 || res.status >= 300) {
+        return null;
+      }
+      return res.data;
+    } catch {
+      return null;
+    }
+  }
+
+  private normalizeMagpieUsage(raw: any): AiVendorMeter['usage'] {
+    if (!raw || typeof raw !== 'object') {
+      return null;
+    }
+    const input = Number(raw.input) || 0;
+    const output = Number(raw.output) || 0;
+    return {
+      period: raw.period ? String(raw.period) : undefined,
+      calls: Number(raw.calls) || 0,
+      input,
+      output,
+      totalTokens: input + output,
+      cost: raw.cost != null ? Number(raw.cost) : undefined,
+      credits: raw.credits != null ? Number(raw.credits) : undefined,
+    };
+  }
+
+  private normalizeQuotas(raw: any): AiQuotaItem[] {
+    const list = Array.isArray(raw?.data)
+      ? raw.data
+      : Array.isArray(raw)
+        ? raw
+        : [];
+    return list.map((item: any) => {
+      const windows = Array.isArray(item?.windows) ? item.windows : [];
+      return {
+        provider: item?.provider ? String(item.provider) : undefined,
+        name: item?.name ? String(item.name) : undefined,
+        kind: item?.kind ? String(item.kind) : undefined,
+        user: item?.user ? String(item.user) : undefined,
+        plan: item?.plan ? String(item.plan) : undefined,
+        balance: item?.balance ?? null,
+        windows: windows.map((w: any) => ({
+          name: String(w?.name || '额度'),
+          used: w?.used != null ? Number(w.used) : undefined,
+          remaining: w?.remaining != null ? Number(w.remaining) : undefined,
+          display: w?.display ? String(w.display) : undefined,
+          balance: w?.balance ?? null,
+          unit: w?.unit ? String(w.unit) : undefined,
+          resetsAt: w?.resetsAt ? String(w.resetsAt) : null,
+          unlimited: !!w?.unlimited,
+        })),
+      } as AiQuotaItem;
+    });
+  }
+
+  /** 生成一行可读摘要：优先剩余额度，其次周期 token */
+  private buildMeterSummary(
+    usage: AiVendorMeter['usage'],
+    quotas: AiQuotaItem[]
+  ): string {
+    const parts: string[] = [];
+    for (const q of quotas.slice(0, 4)) {
+      const label = [q.name || q.provider, q.user].filter(Boolean).join(' ');
+      const win =
+        q.windows.find(w => w.remaining != null && !w.unlimited) ||
+        q.windows.find(w => w.display) ||
+        q.windows[0];
+      if (!win) {
+        if (q.balance) {
+          parts.push(`${label || '账户'} 余额 ${q.balance}`);
+        }
+        continue;
+      }
+      if (win.unlimited) {
+        parts.push(`${label || '账户'} 不限`);
+      } else if (win.display) {
+        parts.push(`${label || '账户'} ${win.display}`);
+      } else if (win.remaining != null) {
+        parts.push(
+          `${label || '账户'} 剩余 ${Math.round(Number(win.remaining))}%`
+        );
+      } else if (win.balance != null) {
+        parts.push(`${label || '账户'} 余额 ${win.balance}`);
+      }
+    }
+    if (!parts.length && usage) {
+      const tok = Number(usage.totalTokens) || 0;
+      parts.push(
+        `周期 ${usage.period || ''} 调用 ${usage.calls || 0} / Tokens ${tok}`
+      );
+    }
+    return parts.join('；').slice(0, 240);
   }
 
   // ============================ 私有实现 ============================

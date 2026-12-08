@@ -27,6 +27,14 @@ export class AdminAiChannelController extends BaseController {
   }
 
   /**
+   * 同步上游剩余额度（Magpie quotas 等，厂商支持时）
+   */
+  @Post('/syncQuota', { summary: '同步上游剩余额度' })
+  async syncQuota(@Body('id') id: number) {
+    return this.ok(await this.aiChannelService.syncQuota(id));
+  }
+
+  /**
    * 启用/停用渠道
    */
   @Post('/setStatus', { summary: '启用停用渠道' })

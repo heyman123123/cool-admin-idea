@@ -51,3 +51,6 @@ cool-admin-nuxt/dist/
 cool-admin-nuxt/node_modules/
 cool-admin-nuxt/.env
 cool-admin-nuxt/.env.*
+.multica
+.claude
+CLAUDE.md
