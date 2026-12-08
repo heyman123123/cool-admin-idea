@@ -4,17 +4,18 @@
 
 **有缺陷**，暂不进入产品验收。
 
-- 无 P0 缺陷；存在 3 个 P1 缺陷（1 后端 + 2 前端），均已在运行环境复现。
-- 前台读者主链路（SSR、404、SEO、多站点、限流 429/封禁）全部通过；缺陷集中在「后端第二层防刷实际未生效」和「后台站点会员页不可达/列表不可见」。
-- 按归属转「后端修复」（BUG-1）；BUG-2、BUG-3 属前端，待后端修复回合回到 QA 后转「前端修复」。
+- 无 P0 缺陷；剩 2 个 P1 缺陷，均在**前端**（BUG-2 表格高度 0、BUG-3 菜单无入口）。
+- 后端 BUG-1 已由 `f7e2a03` 修复并**在本轮独立环境复验关闭**（限制、封禁、负缓存、统计全部生效）。
+- 前台读者主链路（SSR、404、SEO、多站点、限流 429/封禁、会员 httpOnly/SSR）全部通过。
+- 按归属转「前端修复」（BUG-2、BUG-3）。
 
 ## 环境与版本
 
 | 项 | 值 |
 |---|---|
-| 代码 | `feat/integration-verify` @ `74b4e98`（frontend `21ead89` 之后） |
-| 后端 8001 | PID 56610，cwd 本集成树 `cool-admin-midway`（`wrap.js` dev 实例） |
-| 后端 8002 | PID 62167，`PORT=8002 NODE_ENV=local node bootstrap.js`，cwd 本集成树（独立验收实例） |
+| 代码 | `feat/integration-verify` @ `f7e2a03`（本轮复验；首轮基线 `74b4e98`） |
+| 后端 8001 | PID 56610，cwd 本集成树 `cool-admin-midway`（`wrap.js` dev 实例，已热更新 `f7e2a03`） |
+| 后端 8002 | 本轮由 `f7e2a03` 重新构建并以 `PORT=8002 NODE_ENV=local node bootstrap.js` 重启（替换原 PID 62167 的旧构建），日志 `/tmp/backend-8002-f7e2a03.log` |
 | Nuxt 3000 | PID 67987，`NUXT_API_BASE=http://127.0.0.1:8002 PORT=3000 node .output/server/index.mjs`，日志 `/tmp/nuxt-3000.log` |
 | 后台 9000 | PID 32240，`vite`，cwd 本集成树 `cool-admin-vue`，`/dev/` 代理至 8001 |
 | 运行时 | Node v24.22.2；Nuxt 3.21.11；MySQL 8.0 / Redis（Docker） |
@@ -40,10 +41,10 @@
 | AC-6 | 通过 | `sitemap.xml` 200，18 条（1 首页 + 3 栏目 + 14 文章），按站点生成；`robots.txt` 200，`Allow:/`、`Sitemap: http://127.0.0.1:3000/sitemap.xml` |
 | AC-7 | 通过 | 默认域 → demo；`?site=newsdemo` 与 `x-site-code: newsdemo` → 第二内容站；site2 文章在 demo 域下 404；未知站点 `?site=nosite` → 404，不兜底 |
 | AC-8 | 通过 | 5 个非法 slug（`INVALID_SLUG_n`）301 归一后 404；Nitro `backendCalls` 17→17（未回源）。后端 `open.ts` 在解析站点前用 `^[a-z0-9-]{1,120}$` 与正整数校验拒绝 |
-| AC-9 | **部分通过** | Nitro 层：同一假 slug ×10 → `backendCalls` 16→17、`negativeHit` 1→10（只回源 1 次）。后端层：`/open/cms/security` 的 `negativeCacheHits` 始终 0，见 BUG-1 |
-| AC-10 | **部分通过** | Nitro 层：第 61 次/分 → 429 + `Retry-After: 60`；20 次 404 后第 21 次 → 429 + `Retry-After: 600`，封禁期内正常页也 429；其他 IP 不受影响。后端直连：同一 IP+站点 65 次全部 200、无 429，见 BUG-1 |
+| AC-9 | 通过 | Nitro 层：同一假 slug ×10 → `backendCalls` 16→17、`negativeHit` 1→10。后端层（`f7e2a03` 复验）：同一假 slug ×5 → `negativeCacheHits` 0→4（仅首请求回源）；`/open/cms/security` 计数持续累加 |
+| AC-10 | 通过 | Nitro 层：第 61 次/分 → 429 + `Retry-After: 60`；20 次 404 后第 21 次 → 429 + `Retry-After: 600`。后端直连（`f7e2a03` 复验）：同 IP+站点 65 次 → 60×200 + 5×429，`Retry-After: 60`；另一 IP 20×404 + 2×429 后真实 slug → 429 `Retry-After: 600`；封禁按 IP+站点隔离（同 IP 访问 site2 仍 200） |
 | AC-11 | 通过 | `/article/demo-news-01/` → 301 去尾斜杠；`/article/UPPER_Bad!` → 301 小写后 404；query 噪声不影响内容 |
-| AC-12 | **部分通过** | `GET /api/security` 返回 nitro 计数（total/cacheHit/backendCalls/notFound/tooMany/banned）；其中 backend 段恒为 0，见 BUG-1 |
+| AC-12 | 通过 | `GET /api/security` 同时返回 nitro 计数与 backend 计数；`f7e2a03` 复验时 backend 段为 `totalRequests:86, negativeCacheHits:4, notFoundHits:25, rateLimited:9`，不再恒 0 |
 | AC-13 | 通过 | MySQL 实查 5 表齐全；唯一约束 `(siteId,username)/(siteId,phone)/(siteId,email)`、identity `(siteId,provider,identifier)`、role `(siteId,code)`、member_role 三列；所有表外键数 0；字段驼峰 |
 | AC-14 | 通过 | 注册/登录返回 access+refresh（7200/604800）；库中 `passwordHash` 为 `$2b$12$`；refresh 轮换后旧 refresh 401；登出后 refresh 401（幂等 200）；改密后旧 refresh 401、旧密码 401、新密码 200 |
 | AC-15 | 通过 | site1 access + `x-site-id: 2` → `/app/saas/me`、`PATCH /me` 均 401「登录失效或站点不匹配」；跨站 resetPassword 返回「账号不存在」 |
@@ -52,13 +53,15 @@
 | AC-18 | 通过（静态） | `saas_member_identity(provider/data)`、`profile` JSON、`saas_role`/`saas_member_role` 实体与表存在；运行时角色判定未构造用例（最小可验证要求） |
 | AC-19 | 通过 | `/login` `/register` `/account` 200；登录 Set-Cookie `saas_access/saas_refresh; Max-Age=7200/604800; HttpOnly; SameSite=Lax`；Playwright `document.cookie` 返回空串；SSR `/account` 直出昵称「QA 改名」 |
 | AC-20 | 通过 | 匿名 `/account` → 302 `/login?redirect=/account`；伪造 cookie → 302；登录后资料/改密表单可用；改昵称后回显「QA 改名」，改密后新密码可登录 |
-| AC-21 | **失败** | 接口与字段：`POST /admin/saas/member/page` 200、5 条、无 passwordHash；`info` 无 passwordHash；启停、重置密码、弱密码校验均通过。但页面表格高度 0px（BUG-2），且后台菜单无入口（BUG-3） |
-| AC-22 | 通过 | 后端 `npm run lint` → ESLint: No issues found；`cool-admin-nuxt` `pnpm type-check` 0 error、`pnpm build` 成功；`cool-admin-vue` `pnpm type-check`（vue-tsc）通过 |
+| AC-21 | **失败** | 接口与字段：`POST /admin/saas/member/page` 200、无 passwordHash；`info` 无 passwordHash；启停、重置密码、弱密码校验均通过。但页面表格高度 0px（BUG-2，本轮建 1 条会员后复测仍 `height:0px`），且后台菜单 146 条无入口（BUG-3） |
+| AC-22 | 通过（R14 范围） | `cool-admin-nuxt` `pnpm type-check` 0 error、`pnpm build` 成功；`cool-admin-vue` `pnpm type-check`（vue-tsc）通过；`npx eslint src/modules/cms src/modules/saas` → No issues found。注：当前工作树另有其他 agent 未提交的 `modules/ai/*`、`cool-admin-vue/src/modules/ai/*` 改动会让全量 `npm run lint` 报 3 处 prettier，与 R14 交付无关 |
 | AC-23 | 通过 | `.gitignore` 覆盖 `.nuxt/.output/.nitro/.cache/node_modules/.env*/dist/*.log`；`pnpm build` 后 `git status` 未出现构建产物 |
 
 ## 缺陷清单
 
-### BUG-1（P1，后端）CMS 防刷 guard 计数按请求重置，后端负缓存/限流/封禁/指标全部失效
+### BUG-1（P1，后端）CMS 防刷 guard 计数按请求重置，后端负缓存/限流/封禁/指标全部失效 —— 已修复，复验关闭
+
+> **复验（`f7e2a03`，8002 重新构建启动）**：75 次同 IP 详情 → 60×200 + 5×429（`Retry-After: 60`）；另一 IP 22 次不存在 slug → 20×404 + 2×429，随后真实 slug 仍 429（`Retry-After: 600`）；同 IP 访问 site2 仍 200（按 IP+站点隔离）；同一假 slug ×5 → `negativeCacheHits` 0→4；`/open/cms/security` 为 `{totalRequests:86,negativeCacheHits:4,notFoundHits:25,rateLimited:9}`。`guard.ts` 改为 `@Scope(ScopeEnum.Singleton)` 且不再继承 Request 作用域的 `BaseService`，根因消除。以下为首轮（`74b4e98`）缺陷记录。
 
 - **复现**
   1. `for i in $(seq 1 65); do curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:8002/open/cms/article/detail?code=demo&slug=demo-news-01' -H 'X-Forwarded-For: 10.11.2.1'; done` → 65 次全部 `200`，无 429。
@@ -100,6 +103,6 @@
 
 不发布。结论「有缺陷」。
 
-1. 后端修 BUG-1（guard 状态改为跨请求共享），回到 QA 复验 AC-9/AC-10/AC-12 的后端直连行为与 `/open/cms/security` 计数。
-2. 前端修 BUG-2（表格高度链）、BUG-3（菜单入口），复验 AC-21。
-3. 复验通过后再转产品验收；本轮不设 done。
+1. BUG-1 已关闭；后端无需再改。
+2. 前端修 BUG-2（`/saas/member` 表格高度链，80px 以上可见行）、BUG-3（补菜单记录/初始化，使后台菜单可达），回到 QA 复验 AC-21 与后台回归。
+3. 全部 AC 通过且无 P0/P1 后再转产品验收；本轮不设 done。
