@@ -2,22 +2,22 @@
 
 ## 验收结论
 
-**不通过，转「前端修复」。**
+**通过，建议进入「决策验收」。**
 
-- AC-1～AC-18、AC-20～AC-23 通过；**AC-19 在「access 失效后的静默续期」路径不通过**（P1，前端）。
-- 主流程本身可用：SSR 直出、真 404、三级 SEO、sitemap/robots、多站点、负缓存/限流/封禁、会员注册登录/资料/改密/登出、后台站点会员列表/筛选/脱敏/启停/重置密码，均在 3000 / 9000 实测通过。
-- 唯一产品级缺陷：会员在 access token（2h）过期后刷新任意受保护页面会被登出，虽然 refresh cookie（7d）仍然有效；静默续期调用已成功换到新 token，但新 cookie 没有回到浏览器，且旧 refresh 已被轮换消费，用户只能重新登录。
+- AC-1～AC-23 全部通过。上一轮唯一不通过项 AC-19（静默续期）已由前端 `124b816` 修复，本轮 PM 复验通过（见「BUG-PM-1 复验」）。
+- 主流程可用：SSR 直出、真 404、三级 SEO、sitemap/robots、多站点、负缓存/限流/封禁、会员注册登录/续期/资料/改密/登出、后台站点会员列表/筛选/脱敏/启停/重置密码，均在 3000 / 9000 实测通过。
+- 无 P0/P1 遗留；P2 仅 BUG-6（历史遗留、非 R14 引入）。最终 go/no-go 由 owner 在「决策验收」决定。
 
 ## 环境与版本
 
 | 项 | 值 |
 |---|---|
-| 代码 | `feat/integration-verify` @ `4c2d8e4`（业务代码同 `6e21541`，`4c2d8e4` 仅 QA 文档） |
-| 后端 8002 | `PORT=8002 NODE_ENV=local node bootstrap.js`（PID 46229），含 `6e21541` 的 status 筛选 |
-| Nuxt 3000 | PM 以 `NUXT_API_BASE=http://127.0.0.1:8002 PORT=3000 node .output/server/index.mjs` 启动（PID 57358），验收后已停止 |
-| 后台 9000 | Vite（PID 32240），PM 用 headless Chrome + CDP 实际登录、点击、截图 |
-| 数据库 | MySQL 8.0（Docker），`saas_member` 4 条：QA 2 条 + PM 验收新建 2 条（见文末测试数据） |
-| 验收时间 | 2026-12-08 21:5x～22:0x（Asia/Shanghai） |
+| 代码 | `feat/integration-verify` @ `124b816`（本轮复验；`59ecadb` 为 QA 文档） |
+| 后端 8002 | `PORT=8002 NODE_ENV=local node bootstrap.js`（PID 81794，当前 `dist`） |
+| Nuxt 3000 | PM 以 `NUXT_API_BASE=http://127.0.0.1:8002 PORT=3000 node .output/server/index.mjs` 启动（PID 85409，`124b816` 构建），验收后已停止 |
+| 后台 9000 | Vite（PID 32240），上一轮 PM 已用 headless Chrome + CDP 实际登录、点击、截图；本轮改动仅 `cool-admin-nuxt`，后台未受影响 |
+| 数据库 | MySQL 8.0（Docker），`saas_member` 含 QA/PM/前端验收账号（见文末测试数据） |
+| 验收时间 | 首轮 2026-12-08 21:5x～22:0x；复验 2026-12-08 22:1x（Asia/Shanghai） |
 
 ## AC 对照表
 
@@ -41,7 +41,7 @@
 | AC-16 | 通过 | `register/login/refresh/logout/me/profile/password` 全部实测可用，统一 `{code,message,data}`；登录支持 username/email 标识。 |
 | AC-17 | 通过 | 重复注册 409「用户名、手机或邮箱已注册」；不存在账号与错密码均 **401「账号或密码错误」**；弱密码 400「密码长度至少 8 位，且同时包含字母和数字」。 |
 | AC-18 | 通过（静态） | `saas_member_identity`、`profile`、`saas_role`/`saas_member_role` 表与实体存在；运行时角色判定未构造业务用例（符合「最小可验证」）。 |
-| **AC-19** | **不通过** | httpOnly 部分通过：登录 `Set-Cookie` 带 `HttpOnly; SameSite=Lax`，SSR `/account` 直出昵称。**但 access 失效后的静默续期失败**：伪造/过期 access + 有效 refresh 请求 `/account` → 302 `/login`，且响应无任何 `Set-Cookie`；随后用同一 refresh 直连后端 → 401「刷新令牌无效或已吊销」，证明续期请求已被消费、新 token 被丢弃。详见 BUG-PM-1。 |
+| AC-19 | 通过 | httpOnly：登录 `Set-Cookie` 带 `HttpOnly; SameSite=Lax`，SSR `/account` 直出昵称。**续期路径复验通过**（`124b816`）：合法签名但已过期 1h 的 access + 有效 refresh 请求 `/account` → **200**，HTML 直出 `refresh_qa_02`，响应 2 条新 cookie（`saas_access Max-Age=7200`、`saas_refresh Max-Age=604800`，均 HttpOnly/SameSite=Lax）；用新 cookie 再请求 → 200 且 **0 条 Set-Cookie**；同一过期 access + 新 refresh 请求 `/` → 200、下发新 cookie、页头直出用户名；refresh 已消费 → 302 并下发 2 条 `Max-Age=0` 删除 cookie。详见 BUG-PM-1 复验。 |
 | AC-20 | 通过 | 匿名 `/account` → 302 `/login?redirect=/account`；登录后 `/account` 200 且直出昵称；改昵称后 `/account` 回显新值（已还原）；改密后旧密码 401、新密码 200（已还原）；登出清空两个 cookie。 |
 | AC-21 | 通过 | 9000 实测：侧边栏「站点会员」可达 `/saas/member`；表格 9 列、4 行、高度 229px；邮箱 `p***@example.com`、手机空值 `—`，无密码字段；「状态」筛选选「禁用」→ `{"page":1,"size":20,"status":0}`、0 行/暂无数据，选「启用」→ 4 行；页内关键字搜索 `qa_round2` → 1 行；「重置密码」弹窗与「启用/停用」确认框均可打开。截图 `pm-9000-member.png`。 |
 | AC-22 | 通过 | PM 重跑：`cool-admin-nuxt pnpm type-check` 0 error、`cool-admin-vue pnpm type-check` 0 error、`npx eslint src/modules/saas src/modules/cms` → No issues found。`pnpm build` 沿用 QA 结果。 |
@@ -56,7 +56,7 @@
 
 ## 缺陷清单
 
-### BUG-PM-1（P1，前端）access 过期后静默续期失败，会员被登出且 refresh 被白白消费
+### BUG-PM-1（P1，前端）access 过期后静默续期失败，会员被登出且 refresh 被白白消费 —— 已修复，复验关闭
 
 - **现象**：会员登录后，access token 2 小时过期。此时刷新 `/account`（或任何走 `getMember` 的受保护页面）会被 302 到 `/login`，但浏览器仍持有 7 天有效的 refresh cookie。
 - **复现**（2026-12-08 22:0x，代码 `4c2d8e4` / 业务代码 `6e21541`）：
@@ -72,7 +72,18 @@
   - `cool-admin-nuxt/server/utils/auth.ts` 的 `getMember()` 在 `refreshSession()` 成功后仍用 `getCookie(event, ACCESS_COOKIE)` 取 access，读到的是**请求里的旧 cookie**，不是 `refreshSession` 返回的新 token；
   - `refreshSession()` 里 `setCookie()` 写在内部 `/api/auth/me` 子请求的响应上，经 `useRequestFetch()` 路由中间件调用时未回写到外层页面响应（302 无 `Set-Cookie` 可佐证），需要把新 token 显式用于本次 `requestMe` 并把 cookie 下发到页面响应。
 - **归属**：前端（`cool-admin-nuxt`）。
-- **验收归属**：AC-19 不通过。
+
+> **复验（`124b816`，2026-12-08 22:1x，3000 → 8002）**：前端改为续期后直接使用返回的新 access，并新增 `server/middleware/session.ts` 在页面事件上续期、把新 cookie 同步到页面响应与请求头。PM 用后端密钥签发「合法签名但已过期 1h」的 access 复验：
+>
+> | 场景 | 结果 |
+> | --- | --- |
+> | 过期 access + 有效 refresh → `GET /account` | **200**，HTML 直出 `refresh_qa_02`；2 条 Set-Cookie，`Max-Age=7200/604800`，均 `HttpOnly; SameSite=Lax` |
+> | 用上一步新 cookie 再请求 `/account` | **200**，`Set-Cookie` 数 **0**（有效 access 不重复续期） |
+> | 过期 access + 新 refresh → `GET /` | **200**，2 条新 cookie，页头 HTML 直出用户名 |
+> | 已消费 refresh + 过期 access → `/account` | **302** `/login?redirect=/account`，2 条 `Max-Age=0` 删除 cookie |
+> | 正常登录 → `/account`；匿名 → `/account` | 200 直出用户名；302 `/login?redirect=/account` |
+>
+> 回归：`/` `/news` `/article/demo-news-01` 200、`/article/nope-pm-r6` 404、`sitemap.xml`/`robots.txt` 200。**关闭。**
 
 ## 遗留问题与分级
 
@@ -85,8 +96,8 @@
 
 ## 测试数据
 
-本轮 PM 通过 Nuxt 注册了两名站点会员用于验收：`pm_accept_r14`（site1，已用于资料/改密/登出/续期用例）与 `pm_reg_refresh_215817`（site1，仅用于注册续期探针）。平台无硬删除（AC-21 明确不含硬删除），保留在库中；如需清理请由 owner/后端在「决策验收」后处理。
+首轮 PM 通过 Nuxt 注册了两名站点会员用于验收：`pm_accept_r14`（site1，资料/改密/登出用例）与 `pm_reg_refresh_215817`（site1，注册续期探针）。续期复验使用 `refresh_qa_02`（site1，member id=6）。平台无硬删除（AC-21 明确不含硬删除），保留在库中；如需清理请由 owner/后端在「决策验收」后处理。
 
 ## 是否建议进入决策验收
 
-**否。** 先修复 BUG-PM-1（前端），回 QA 复验续期路径与登录主流程，再回产品验收；其余 AC 已具备通过条件，修复后预计可一次通过并进入「决策验收」。最终 go/no-go 仍由 owner 决定。
+**是。** AC-1～AC-23 全部通过，BUG-PM-1 已修复并复验关闭，无 P0/P1 遗留；仅 BUG-6（历史遗留、非 R14 引入）保持 P2。是否合并/发布由 owner 在「决策验收」决定，若发布前希望顺手清理 BUG-6，可另开工单。
