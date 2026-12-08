@@ -4,18 +4,19 @@
 
 **有缺陷**，暂不进入产品验收。
 
-- 无 P0 缺陷；剩 2 个 P1 缺陷，均在**前端**（BUG-2 表格高度 0、BUG-3 菜单无入口）。
-- 后端 BUG-1 已由 `f7e2a03` 修复并**在本轮独立环境复验关闭**（限制、封禁、负缓存、统计全部生效）。
+- 无 P0 缺陷；剩 1 个 P1（BUG-4）与 1 个 P2（BUG-5）。
+- BUG-1（后端防刷）已关闭；BUG-2（表格高度 0）、BUG-3（菜单入口）已由 `88c24cf`、`f7dc1f8` 修复并**本轮复验关闭**。
 - 前台读者主链路（SSR、404、SEO、多站点、限流 429/封禁、会员 httpOnly/SSR）全部通过。
-- 按归属转「前端修复」（BUG-2、BUG-3）。
+- 新发现：后台站点会员列表的**站点筛选与关键字搜索无效**（BUG-4，后端 pageQueryOp 未接参），以及**列表手机/邮箱未脱敏、缺状态筛选**（BUG-5，前端/设计）。
+- 按归属转「后端修复」（BUG-4）。
 
 ## 环境与版本
 
 | 项 | 值 |
 |---|---|
-| 代码 | `feat/integration-verify` @ `f7e2a03`（本轮复验；首轮基线 `74b4e98`） |
-| 后端 8001 | PID 56610，cwd 本集成树 `cool-admin-midway`（`wrap.js` dev 实例，已热更新 `f7e2a03`） |
-| 后端 8002 | 本轮由 `f7e2a03` 重新构建并以 `PORT=8002 NODE_ENV=local node bootstrap.js` 重启（替换原 PID 62167 的旧构建），日志 `/tmp/backend-8002-f7e2a03.log` |
+| 代码 | `feat/integration-verify` @ `f7dc1f8`（本轮复验；首轮基线 `74b4e98`，后端修复 `f7e2a03`） |
+| 后端 8001 | PID 4948，cwd 本集成树 `cool-admin-midway`（dev 实例） |
+| 后端 8002 | PID 92240，`f7e2a03` 构建 + `PORT=8002 NODE_ENV=local node bootstrap.js`，日志 `/tmp/backend-8002-f7e2a03.log` |
 | Nuxt 3000 | PID 67987，`NUXT_API_BASE=http://127.0.0.1:8002 PORT=3000 node .output/server/index.mjs`，日志 `/tmp/nuxt-3000.log` |
 | 后台 9000 | PID 32240，`vite`，cwd 本集成树 `cool-admin-vue`，`/dev/` 代理至 8001 |
 | 运行时 | Node v24.22.2；Nuxt 3.21.11；MySQL 8.0 / Redis（Docker） |
@@ -53,7 +54,7 @@
 | AC-18 | 通过（静态） | `saas_member_identity(provider/data)`、`profile` JSON、`saas_role`/`saas_member_role` 实体与表存在；运行时角色判定未构造用例（最小可验证要求） |
 | AC-19 | 通过 | `/login` `/register` `/account` 200；登录 Set-Cookie `saas_access/saas_refresh; Max-Age=7200/604800; HttpOnly; SameSite=Lax`；Playwright `document.cookie` 返回空串；SSR `/account` 直出昵称「QA 改名」 |
 | AC-20 | 通过 | 匿名 `/account` → 302 `/login?redirect=/account`；伪造 cookie → 302；登录后资料/改密表单可用；改昵称后回显「QA 改名」，改密后新密码可登录 |
-| AC-21 | **失败** | 接口与字段：`POST /admin/saas/member/page` 200、无 passwordHash；`info` 无 passwordHash；启停、重置密码、弱密码校验均通过。但页面表格高度 0px（BUG-2，本轮建 1 条会员后复测仍 `height:0px`），且后台菜单 146 条无入口（BUG-3） |
+| AC-21 | **失败** | BUG-2/BUG-3 已复验关闭：侧边栏「站点会员」可见并跳转 `/saas/member`；表格 123px、9 列、行可见；`info/page/update/resetPassword` 均 200 且无 passwordHash；启停、重置密码（UI 按钮 + 接口）通过。仍失败项：站点筛选与关键字搜索无效（BUG-4，`siteId=1`/`siteId=2`/`keyWord` 均返回全量 2 条）；列表手机/邮箱未脱敏、缺状态筛选（BUG-5） |
 | AC-22 | 通过（R14 范围） | `cool-admin-nuxt` `pnpm type-check` 0 error、`pnpm build` 成功；`cool-admin-vue` `pnpm type-check`（vue-tsc）通过；`npx eslint src/modules/cms src/modules/saas` → No issues found。注：当前工作树另有其他 agent 未提交的 `modules/ai/*`、`cool-admin-vue/src/modules/ai/*` 改动会让全量 `npm run lint` 报 3 处 prettier，与 R14 交付无关 |
 | AC-23 | 通过 | `.gitignore` 覆盖 `.nuxt/.output/.nitro/.cache/node_modules/.env*/dist/*.log`；`pnpm build` 后 `git status` 未出现构建产物 |
 
@@ -72,7 +73,9 @@
 - **证据**：上述 3 组实测（2026-12-08 19:3x 与重置后 20:0x 各复现一次）；`/api/security` 中 `backend` 段恒为 `{...0}`。
 - **归属**：后端。根因方向：`CmsOpenGuardService` 继承 `BaseService`（`BaseService` 注入 `ctx` 使其实例为请求作用域），计数 `Map`/`bannedUntil` 存在实例字段上，每次请求新建实例即清零。建议改为模块级单例状态（或 Midway 显式 `ScopeEnum.Singleton`）并复测。
 
-### BUG-2（P1，前端）后台「站点会员」列表表格高度 0，数据不可见
+### BUG-2（P1，前端）后台「站点会员」列表表格高度 0，数据不可见 —— 已修复，复验关闭
+
+> **复验（`88c24cf`，9000 dev）**：`cl-crud` 改为页面根节点后，Playwright 实测 `.el-table` 高度 **0px → 123px**，9 列表头、1 行数据（演示内容站 / qa_round2 / 启用 / 启用停用 / 重置密码）可见，分页「共 1 条」正常。以下为首轮缺陷记录。
 
 - **复现**：9000 登录（admin）→ 直接访问 `/saas/member`；页面显示「共 5 条」与分页，但表头/数据行区域为空白。
 - **期望**：表格正常渲染 5 行会员（站点/用户名/昵称/手机/邮箱/状态/操作）。
@@ -80,13 +83,35 @@
 - **证据**：截图 `qa-admin-member.png`；`rows:5 / tableH:0px`。根因方向：外层 `<div class="saas-member">` 未继承高度，`cl-crud`/`cl-table` 高度链断开。
 - **归属**：前端。
 
-### BUG-3（P1，前端）后台菜单缺少「站点会员」入口
+### BUG-3（P1，前端）后台菜单缺少「站点会员」入口 —— 已修复，复验关闭
+
+> **复验（`f7dc1f8`，菜单导入）**：`base_sys_menu` 共 147 条，`(id=147, 站点会员, /saas/member, viewPath modules/saas/views/member.vue, isShow=1)`；9000 侧边栏可见「站点会员」，点击跳转 `/saas/member` 正常。恢复定义 `docs/teamflow/20261208-r14-nuxt-cms-saas/saas-menu.json` 已入库。以下为首轮缺陷记录。
 
 - **复现**：admin 登录后 `POST /admin/base/sys/menu/list` 返回 155 条菜单，全量 JSON 中无「站点会员」、无 `saas/member`；侧边栏只有 系统管理/AI 中台/支付中台/内容管理/数据管理/扩展管理。
 - **期望**：AC-21「菜单可达」——运营可从后台菜单进入站点会员页。
 - **实际**：只能手工输入 `/saas/member` 才能打开；模块 `config.ts` 只注册了 view，没有对应的菜单记录或菜单初始化脚本。
 - **证据**：菜单接口响应；侧边栏截图 `qa-admin-home.png`。
 - **归属**：前端（交付需补菜单数据/初始化方式，或说明由谁在「菜单管理」中导入）。
+
+### BUG-4（P1，后端）站点会员列表的站点筛选与关键字搜索不生效
+
+- **复现**（8002，admin token，库内两名会员：site1 `qa_round2`、site2 `qa_site2_r3`）：
+  - `POST /admin/saas/member/page {"page":1,"size":10,"siteId":1}` → `total=2`，返回两条（含 site2）；
+  - `{"siteId":2}` → 同样 `total=2` 两条；
+  - `{"keyWord":"qa_site2_r3"}` 与 `{"keyWord":"no-such-user-xyz"}` → 均 `total=2` 两条；
+  - 分页本身正常：`size=1` 第 1 页 → 1 条，第 2 页 → 另 1 条。
+- **期望**：站点下拉按 `siteId` 过滤；关键字按用户名/手机/邮箱/昵称模糊匹配（DESIGN §2.3「顶部站点切换器 → 列表按 siteId 重查」「关键字搜索 → 查询」，验收项 S25）。
+- **实际**：`pageQueryOp` 只声明了 `select` 与 `where`（站点数据权限），未声明 `fieldEq: ['siteId']` 与 `keyWordLikeFields`，框架因此忽略 `siteId`/`keyWord`，UI 上的「站点」下拉与搜索框变成无效控件。
+- **证据**：上述 6 组接口响应；`cool-admin-midway/src/modules/saas/controller/admin/member.ts` 的 `pageQueryOp`。
+- **归属**：后端。
+
+### BUG-5（P2，前端）列表手机/邮箱未按设计脱敏，且缺状态筛选
+
+- **复现**：`/saas/member` 列表行直接显示完整邮箱 `qa_round2@example.com`（手机列同样原样输出）；页头只有「站点」下拉与搜索框，无「状态」筛选。
+- **期望**：DESIGN §2.3/§无障碍与安全「手机/邮箱列表脱敏、详情完整」；验收截图清单 S25 明确要求「站点切换器、状态筛选、搜索、手机脱敏、邮箱脱敏」。
+- **实际**：列表列 `prop: 'phone' / 'email'` 无格式化脱敏；状态筛选控件缺失。
+- **证据**：截图 `qa-member-list.png`（完整邮箱可见）；`member.vue` 列定义与页头结构。
+- **归属**：前端。
 
 ### 观察（P2，不单独阻塞）注册接口契约与文档不一致
 
@@ -103,6 +128,7 @@
 
 不发布。结论「有缺陷」。
 
-1. BUG-1 已关闭；后端无需再改。
-2. 前端修 BUG-2（`/saas/member` 表格高度链，80px 以上可见行）、BUG-3（补菜单记录/初始化，使后台菜单可达），回到 QA 复验 AC-21 与后台回归。
-3. 全部 AC 通过且无 P0/P1 后再转产品验收；本轮不设 done。
+1. BUG-1、BUG-2、BUG-3 已关闭。
+2. 后端修 BUG-4：在 `pageQueryOp` 增加 `fieldEq: ['a.siteId']`（或等价站点过滤）与 `keyWordLikeFields: ['a.username','a.phone','a.email','a.nickname']`，复验筛选/搜索与分页组合。
+3. 前端修 BUG-5：列表手机/邮箱脱敏、补状态筛选，复验 S25。
+4. 全部 AC 通过且无 P0/P1 后再转产品验收；本轮不设 done。
