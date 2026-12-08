@@ -13,14 +13,22 @@ interface DetailData {
 const route = useRoute();
 const requestFetch = useRequestFetch();
 const slug = computed(() => String(route.params.slug || ''));
+const siteQuery = computed(() => ({
+  site: route.query.site ? String(route.query.site) : undefined,
+  lang: route.query.lang ? String(route.query.lang) : undefined,
+}));
 
 const { data, error } = await useAsyncData(
-  `article:${slug.value}`,
+  `article:${siteQuery.value.site || ''}:${siteQuery.value.lang || ''}:${slug.value}`,
   () =>
     requestFetch<DetailData>('/api/article', {
-      query: { slug: slug.value },
+      query: {
+        slug: slug.value,
+        site: siteQuery.value.site,
+        lang: siteQuery.value.lang,
+      },
     }),
-  { default: () => null }
+  { watch: [siteQuery], default: () => null }
 );
 
 if (error.value || !data.value) {

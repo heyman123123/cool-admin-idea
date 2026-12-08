@@ -21,15 +21,27 @@ const channelPath = computed(() => {
   return Array.isArray(value) ? value.join('/') : String(value || '');
 });
 const page = computed(() => Math.max(1, Math.floor(Number(route.query.page) || 1)));
-const dataKey = computed(() => `channel:${channelPath.value}:${page.value}`);
+const siteQuery = computed(() => ({
+  site: route.query.site ? String(route.query.site) : undefined,
+  lang: route.query.lang ? String(route.query.lang) : undefined,
+}));
+const dataKey = computed(
+  () =>
+    `channel:${siteQuery.value.site || ''}:${siteQuery.value.lang || ''}:${channelPath.value}:${page.value}`
+);
 
 const { data, error } = await useAsyncData(
   dataKey.value,
   () =>
     requestFetch<ChannelData>('/api/channel', {
-      query: { path: channelPath.value, page: page.value },
+      query: {
+        path: channelPath.value,
+        page: page.value,
+        site: siteQuery.value.site,
+        lang: siteQuery.value.lang,
+      },
     }),
-  { watch: [channelPath, page], default: () => null }
+  { watch: [channelPath, page, siteQuery], default: () => null }
 );
 
 if (error.value || !data.value) {

@@ -1,24 +1,21 @@
 <script setup lang="ts">
 import type { Channel, Member, Site } from '~/types';
 
-interface ShellData {
-  site: Site;
-  lang: string;
-  channels: Channel[];
-}
-
 const requestFetch = useRequestFetch();
-const { data: shell } = await useAsyncData(
-  'site-shell',
-  () => requestFetch<ShellData>('/api/site'),
-  { default: () => null }
-);
+const { data: shell } = await useSiteShell();
 
+const route = useRoute();
+const siteQuery = computed(() => ({
+  site: route.query.site ? String(route.query.site) : undefined,
+  lang: route.query.lang ? String(route.query.lang) : undefined,
+}));
 const { data: me } = await useAsyncData(
   'auth-member',
   async () => {
     try {
-      return await requestFetch<{ member: Member }>('/api/auth/me');
+      return await requestFetch<{ member: Member }>('/api/auth/me', {
+        query: siteQuery.value,
+      });
     } catch {
       return null;
     }

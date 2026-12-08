@@ -1,20 +1,9 @@
 <script setup lang="ts">
-import type { Channel, Member, Site } from '~/types';
+import type { Member } from '~/types';
 
 definePageMeta({ middleware: 'auth' });
 
-interface ShellData {
-  site: Site;
-  lang: string;
-  channels: Channel[];
-}
-
-const requestFetch = useRequestFetch();
-const { data: shell } = await useAsyncData(
-  'site-shell',
-  () => requestFetch<ShellData>('/api/site'),
-  { default: () => null }
-);
+const { data: shell } = await useSiteShell();
 
 const member = useState<Member | null>('member', () => null);
 const site = computed(() => shell.value?.site ?? null);

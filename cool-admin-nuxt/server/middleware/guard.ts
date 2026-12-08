@@ -1,6 +1,6 @@
 import { bumpStat, bumpTotal } from '../utils/cache';
 import { consume, recordNotFound } from '../utils/rate-limit';
-import { resolveSite } from '../utils/site';
+import { resolveLang, resolveSite } from '../utils/site';
 
 const SLUG_RE = /^[a-z0-9-]{1,120}$/;
 const SKIP_PREFIX = ['/api/', '/_nuxt', '/__nuxt', '/_ipx'];
@@ -29,6 +29,7 @@ export default defineEventHandler(async (event) => {
 
   bumpTotal();
   const site = await resolveSite(event);
+  resolveLang(event, site);
   const ip =
     getRequestIP(event, { xForwardedFor: true }) || 'unknown';
   const key = `${ip}:${site.code}`;

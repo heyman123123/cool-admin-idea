@@ -1,18 +1,5 @@
 <script setup lang="ts">
-import type { Channel, Site } from '~/types';
-
-interface ShellData {
-  site: Site;
-  lang: string;
-  channels: Channel[];
-}
-
-const requestFetch = useRequestFetch();
-const { data: shell } = await useAsyncData(
-  'site-shell',
-  () => requestFetch<ShellData>('/api/site'),
-  { default: () => null }
-);
+const { data: shell } = await useSiteShell();
 
 const site = computed(() => shell.value?.site ?? null);
 const siteName = computed(() => site.value?.name || '内容站点');

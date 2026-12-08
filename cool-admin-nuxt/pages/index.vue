@@ -10,11 +10,19 @@ interface HomeData {
   pagination: Pagination;
 }
 
+const route = useRoute();
 const requestFetch = useRequestFetch();
+const siteQuery = computed(() => ({
+  site: route.query.site ? String(route.query.site) : undefined,
+  lang: route.query.lang ? String(route.query.lang) : undefined,
+}));
+const dataKey = computed(
+  () => `home:${siteQuery.value.site || ''}:${siteQuery.value.lang || ''}`
+);
 const { data, error } = await useAsyncData(
-  'home',
-  () => requestFetch<HomeData>('/api/home'),
-  { default: () => null }
+  dataKey.value,
+  () => requestFetch<HomeData>('/api/home', { query: siteQuery.value }),
+  { watch: [siteQuery], default: () => null }
 );
 
 if (error.value || !data.value) {
