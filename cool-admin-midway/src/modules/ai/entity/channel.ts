@@ -63,23 +63,6 @@ export class AiChannelEntity extends BaseEntity {
   @Column({ comment: '最近检测结果', length: 255, nullable: true })
   lastCheckResult: string;
 
-  @Column({
-    comment: '上游剩余额度摘要（Magpie quotas 等）',
-    length: 255,
-    nullable: true,
-  })
-  quotaSummary: string;
-
-  @Column({
-    comment: '上游额度快照 JSON（usage + quotas）',
-    type: 'text',
-    nullable: true,
-  })
-  quotaSnapshot: string;
-
-  @Column({ comment: '上游额度同步时间', length: 20, nullable: true })
-  quotaSyncTime: string;
-
   @Column({ comment: '额外配置 JSON', type: 'text', nullable: true })
   extraConfig: string;
 }

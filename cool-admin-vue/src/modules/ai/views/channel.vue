@@ -14,16 +14,13 @@
 					<span class="cell-mono">{{ scope.row.apiKeyPrefix ? scope.row.apiKeyPrefix + '••••••' : '未配置' }}</span>
 				</template>
 				<template #column-models="{ scope }">
-					<ai-collapse-tags :items="parseJson(scope.row.models, [])" empty-text="全部" />
+					<el-tag v-for="m in parseJson(scope.row.models, [])" :key="m" size="small" effect="plain" class="model-tag">
+						{{ m }}
+					</el-tag>
+					<span v-if="!parseJson(scope.row.models, []).length" class="text-muted">全部</span>
 				</template>
 				<template #column-status="{ scope }">
 					<ai-status-tag :value="scope.row.status" :options="channelStatusOptions" />
-				</template>
-				<template #column-quotaSummary="{ scope }">
-					<span v-if="scope.row.quotaSummary" class="quota-summary" :title="scope.row.quotaSummary">
-						{{ scope.row.quotaSummary }}
-					</span>
-					<span v-else class="quota-empty">—</span>
 				</template>
 			</cl-table>
 		</cl-row>
@@ -131,7 +128,6 @@ import { useCrud, useTable, useUpsert } from '@cool-vue/crud';
 import { useCool } from '/@/cool';
 import { useAiService, fetchAiList, channelStatusOptions, capabilityOptions, parseJson } from '../index';
 import AiStatusTag from '../components/status-tag.vue';
-import AiCollapseTags from '../components/collapse-tags.vue';
 
 interface ModelRow {
 	name: string;
@@ -266,7 +262,7 @@ async function persistCapabilities(rows: ModelRow[]) {
 	}
 }
 
-// 测试连通（成功时附带上游用量/剩余额度，若厂商支持）
+// 测试连通
 function onTest(row: any) {
 	const loading = ElMessage({ message: '正在测试连通…', duration: 0, type: 'info' });
 	service
@@ -274,37 +270,9 @@ function onTest(row: any) {
 		.then((res: any) => {
 			loading.close();
 			if (res?.ok) {
-				const meter = res.meter;
-				const usage = meter?.usage;
-				const parts = [`连通正常，耗时 ${res.latencyMs}ms`];
-				if (usage && (usage.totalTokens || usage.calls)) {
-					parts.push(
-						`上游周期用量 ${usage.period || ''}：调用 ${usage.calls || 0}，Tokens ${usage.totalTokens || 0}`
-					);
-				}
-				if (meter?.summary) {
-					parts.push(`剩余：${meter.summary}`);
-				}
-				ElMessage.success({ message: parts.join('\n'), duration: 5000, showClose: true });
+				ElMessage.success(`连通正常，耗时 ${res.latencyMs}ms`);
 			} else {
 				ElMessage.error(`连通失败：${res?.error || '未知错误'}`);
-			}
-			Crud.value?.refresh();
-		})
-		.catch(() => loading.close());
-}
-
-// 同步上游剩余额度
-function onSyncQuota(row: any) {
-	const loading = ElMessage({ message: '正在同步剩余额度…', duration: 0, type: 'info' });
-	service
-		.request({ url: '/admin/ai/channel/syncQuota', method: 'POST', data: { id: row.id } })
-		.then((res: any) => {
-			loading.close();
-			if (res?.ok) {
-				ElMessage.success(res.summary ? `已同步：${res.summary}` : '已同步剩余额度');
-			} else {
-				ElMessage.warning(res?.error || '该上游暂不支持剩余额度');
 			}
 			Crud.value?.refresh();
 		})
@@ -347,11 +315,10 @@ const Table = useTable({
 		{ label: '权重', prop: 'weight', width: 90, align: 'right' },
 		{ label: '优先级', prop: 'priority', width: 90, align: 'right' },
 		{ label: '状态', prop: 'status', width: 120 },
-		{ label: '剩余额度', prop: 'quotaSummary', minWidth: 220, showOverflowTooltip: true },
 		{ label: '最近检测', prop: 'lastCheckTime', minWidth: 170 },
 		{
 			type: 'op',
-			width: 300,
+			width: 240,
 			buttons: [
 				'edit',
 				{
@@ -359,13 +326,6 @@ const Table = useTable({
 					type: 'primary',
 					onClick({ scope }: any) {
 						onTest(scope.row);
-					}
-				},
-				{
-					label: '同步额度',
-					type: 'success',
-					onClick({ scope }: any) {
-						onSyncQuota(scope.row);
 					}
 				},
 				{
@@ -473,17 +433,12 @@ const Upsert = useUpsert({
 	font-size: 13px;
 }
 
-.quota-summary {
-	display: inline-block;
-	max-width: 100%;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	font-size: 12px;
-	color: var(--el-text-color-regular);
+.model-tag {
+	margin-right: 6px;
+	margin-bottom: 4px;
 }
 
-.quota-empty {
+.text-muted {
 	color: var(--el-text-color-placeholder);
 }
 

@@ -21,15 +21,6 @@
 				<template #column-status="{ scope }">
 					<ai-status-tag :value="scope.row.status" :options="logStatusOptions" />
 				</template>
-				<template #column-isTest="{ scope }">
-					<el-tag
-						:type="scope.row.isTest ? 'warning' : 'info'"
-						size="small"
-						effect="plain"
-					>
-						{{ scope.row.isTest ? '测试' : '正式' }}
-					</el-tag>
-				</template>
 			</cl-table>
 		</cl-row>
 
@@ -55,7 +46,6 @@
 			<el-descriptions-item label="是否流式">{{ detail.isStream ? '是' : '否' }}</el-descriptions-item>
 			<el-descriptions-item label="HTTP 状态">{{ detail.httpStatus }}</el-descriptions-item>
 			<el-descriptions-item label="客户端 IP">{{ detail.clientIp || '—' }}</el-descriptions-item>
-			<el-descriptions-item label="类型">{{ detail.isTest ? '测试' : '正式' }}</el-descriptions-item>
 			<el-descriptions-item label="错误码">{{ detail.errorCode || '—' }}</el-descriptions-item>
 			<el-descriptions-item label="错误信息">{{ detail.errorMsg || '—' }}</el-descriptions-item>
 			<el-descriptions-item label="调用时间">{{ detail.createTime }}</el-descriptions-item>
@@ -70,7 +60,7 @@ defineOptions({
 
 import { ref } from 'vue';
 import { useCrud, useTable } from '@cool-vue/crud';
-import { useAiService, fetchAiList, logStatusOptions } from '../index';
+import { useAiService, fetchAiList, logStatusOptions, statusOptions } from '../index';
 import AiStatusTag from '../components/status-tag.vue';
 
 const detailVisible = ref(false);
@@ -120,22 +110,6 @@ const Table = useTable({
 		{ label: '总 Tokens', prop: 'totalTokens', width: 110, align: 'right' },
 		{ label: '耗时(ms)', prop: 'duration', width: 110, align: 'right' },
 		{ label: 'HTTP', prop: 'httpStatus', width: 80, align: 'right' },
-		{
-			label: '类型',
-			prop: 'isTest',
-			width: 100,
-			search: {
-				component: {
-					name: 'cl-select',
-					props: {
-						options: [
-							{ label: '正式', value: 0 },
-							{ label: '测试', value: 1 }
-						]
-					}
-				}
-			}
-		},
 		{
 			label: '状态',
 			prop: 'status',

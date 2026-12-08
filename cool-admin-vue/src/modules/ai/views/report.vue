@@ -122,16 +122,8 @@ function toNum(v: any) {
 const rows = computed(() => {
 	const list: any[] = data.value?.rows || [];
 	return list.map((r: any) => ({
-		name:
-			r.dimensionName ??
-			r.name ??
-			r.label ??
-			r.key ??
-			r.teamName ??
-			r.modelName ??
-			r.channelName ??
-			(r.dimensionValue != null ? String(r.dimensionValue) : '—'),
-		requests: toNum(r.requests ?? r.count ?? r.requestCount),
+		name: r.name ?? r.label ?? r.key ?? r.dimension ?? r.teamName ?? r.modelName ?? r.channelName ?? '—',
+		requests: toNum(r.requests ?? r.count ?? r.requestCount ?? r.total),
 		prompt: toNum(r.promptTokens),
 		completion: toNum(r.completionTokens),
 		total: toNum(r.totalTokens ?? r.tokens)
@@ -210,10 +202,7 @@ onMounted(reload);
 
 <style lang="scss" scoped>
 .ai-report {
-	height: 100%;
-	overflow: auto;
 	padding: 20px;
-	box-sizing: border-box;
 }
 
 .toolbar {

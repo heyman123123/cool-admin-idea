@@ -199,30 +199,23 @@
 					</el-table-column>
 					<el-table-column prop="publishedAt" label="发布时间" min-width="170" />
 					<el-table-column prop="createTime" label="创建时间" min-width="170" />
-					<el-table-column label="操作" width="280" fixed="right" align="left">
+					<el-table-column label="操作" width="300" fixed="right">
 						<template #default="{ row }">
-							<div class="ops">
-								<el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-								<el-dropdown trigger="click" @command="(cmd: string) => doAction(row, cmd)">
-									<el-button link type="primary">
-										流转
-										<el-icon class="el-icon--right"><arrow-down /></el-icon>
-									</el-button>
-									<template #dropdown>
-										<el-dropdown-menu>
-											<el-dropdown-item
-												v-for="a in actionsFor(row.status)"
-												:key="a.action"
-												:command="a.action"
-											>
-												{{ a.label }}
-											</el-dropdown-item>
-										</el-dropdown-menu>
-									</template>
-								</el-dropdown>
-								<el-button link type="primary" @click="openVersions(row)">版本</el-button>
-								<el-button link type="primary" @click="openDistribute(row)">分发</el-button>
-							</div>
+							<el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+							<el-dropdown trigger="click" @command="(cmd: string) => doAction(row, cmd)">
+								<el-button link type="primary">
+									流转<el-icon><arrow-down /></el-icon>
+								</el-button>
+								<template #dropdown>
+									<el-dropdown-menu>
+										<el-dropdown-item v-for="a in actionsFor(row.status)" :key="a.action" :command="a.action">
+											{{ a.label }}
+										</el-dropdown-item>
+									</el-dropdown-menu>
+								</template>
+							</el-dropdown>
+							<el-button link type="primary" @click="openVersions(row)">版本</el-button>
+							<el-button link type="primary" @click="openDistribute(row)">分发</el-button>
 						</template>
 					</el-table-column>
 				</el-table>
@@ -602,22 +595,6 @@ onMounted(async () => {
 	gap: 8px;
 	margin-bottom: 12px;
 	flex-wrap: wrap;
-}
-.ops {
-	display: inline-flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 4px;
-	line-height: 1;
-
-	:deep(.el-button) {
-		margin-left: 0;
-	}
-	:deep(.el-dropdown) {
-		display: inline-flex;
-		align-items: center;
-		vertical-align: middle;
-	}
 }
 .pager {
 	display: flex;

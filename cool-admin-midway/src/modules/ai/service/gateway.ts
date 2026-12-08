@@ -42,14 +42,12 @@ interface NonStreamOptions {
   promptTokens: number;
   /** 多模态额外口径（images / audioSeconds） */
   extraUsage?: any;
-  /** 测试调用标记（请求头 X-AI-Test） */
-  isTest?: boolean;
   call: (channel: AiChannelEntity) => Promise<NonStreamCallResult>;
 }
 
 /** 用量记账入参 */
 interface UsageRecordOptions {
-  ak?: AiApiKeyEntity | null;
+  ak: AiApiKeyEntity;
   channelId?: number | null;
   modelName: string;
   requestId: string;
@@ -64,8 +62,6 @@ interface UsageRecordOptions {
   errorCode?: string;
   errorMsg?: string;
   clientIp?: string;
-  /** 测试调用（渠道探活 / X-AI-Test） */
-  isTest?: boolean;
 }
 
 /**
@@ -126,8 +122,7 @@ export class AiGatewayService {
           ak,
           modelName,
           prep.requestId,
-          started,
-          prep.isTest
+          started
         );
       }
       return await this.nonStreamChat(
@@ -136,8 +131,7 @@ export class AiGatewayService {
         ak,
         modelName,
         prep.requestId,
-        started,
-        prep.isTest
+        started
       );
     } finally {
       if (ak) {
@@ -166,7 +160,6 @@ export class AiGatewayService {
         started,
         clientIp: this.clientIp(ctx),
         promptTokens: this.estimatePromptTokens(body),
-        isTest: prep.isTest,
         call: async channel => {
           const res = await this.upstreamService.embedding(
             channel,
@@ -233,7 +226,6 @@ export class AiGatewayService {
         clientIp: this.clientIp(ctx),
         promptTokens: this.estimatePromptTokens(body),
         extraUsage: { images },
-        isTest: prep.isTest,
         call: async channel => ({
           data: await this.upstreamService.image(
             channel,
@@ -281,7 +273,6 @@ export class AiGatewayService {
         started,
         clientIp: this.clientIp(ctx),
         promptTokens: 0,
-        isTest: prep.isTest,
         call: async channel => {
           const transcribeFile = {
             data: file.data,
@@ -316,13 +307,13 @@ export class AiGatewayService {
 
   /**
    * 公共前段：鉴权 → 模型校验 → 权限 → 限流校验 → 占用并发槽。
-   * @returns ak / requestId / isTest；调用方必须在 finally 中 release(ak.id)
+   * @returns ak 与 requestId；调用方必须在 finally 中 release(ak.id)
    */
   private async prepare(
     ctx: any,
     body: any,
     modelName: string
-  ): Promise<{ ak: AiApiKeyEntity; requestId: string; isTest: boolean }> {
+  ): Promise<{ ak: AiApiKeyEntity; requestId: string }> {
     const requestId = uuidv4();
     if (ctx && typeof ctx.set === 'function') {
       ctx.set('X-Request-Id', requestId);
@@ -336,7 +327,7 @@ export class AiGatewayService {
       await this.keyService.checkPermission(ak, '', this.clientIp(ctx));
     }
     await this.rateLimitService.acquire(ak.id);
-    return { ak, requestId, isTest: this.isTestRequest(ctx) };
+    return { ak, requestId };
   }
 
   /** 非流式 chat 主路径（含兜底换渠道） */
@@ -346,8 +337,7 @@ export class AiGatewayService {
     ak: AiApiKeyEntity,
     modelName: string,
     requestId: string,
-    started: number,
-    isTest = false
+    started: number
   ): Promise<any> {
     const clientIp = this.clientIp(ctx);
     return await this.runNonStream({
@@ -357,7 +347,6 @@ export class AiGatewayService {
       started,
       clientIp,
       promptTokens: this.estimatePromptTokens(body),
-      isTest,
       call: async channel => {
         const res = await this.upstreamService.chat(
           channel,
@@ -380,7 +369,6 @@ export class AiGatewayService {
       clientIp,
       promptTokens,
       extraUsage,
-      isTest,
       call,
     } = opts;
     const route = await this.routerService.getRoute(modelName);
@@ -417,7 +405,6 @@ export class AiGatewayService {
           usage: res.usage || EMPTY_USAGE,
           extraUsage: res.extraUsage ?? extraUsage,
           clientIp,
-          isTest,
         });
         await this.safeAddUsedTokens(ak.id, res.usage);
         return res.data;
@@ -449,7 +436,6 @@ export class AiGatewayService {
       errorCode: (lastErr && lastErr.code) || 'AI_UPSTREAM_ERROR',
       errorMsg: this.errMsg(lastErr),
       clientIp,
-      isTest,
     });
     throw lastErr || AiGatewayError.upstream(`模型 ${modelName} 暂无可用渠道`);
   }
@@ -461,8 +447,7 @@ export class AiGatewayService {
     ak: AiApiKeyEntity,
     modelName: string,
     requestId: string,
-    started: number,
-    isTest = false
+    started: number
   ): Promise<any> {
     const clientIp = this.clientIp(ctx);
     const route = await this.routerService.getRoute(modelName);
@@ -508,7 +493,6 @@ export class AiGatewayService {
           usage: res.usage || EMPTY_USAGE,
           firstTokenMs: res.firstTokenMs,
           clientIp,
-          isTest,
         });
         await this.safeAddUsedTokens(ak.id, res.usage);
         // 流已正常结束（data: [DONE] 已写）
@@ -530,7 +514,6 @@ export class AiGatewayService {
             errorCode: (e && e.code) || 'AI_UPSTREAM_ERROR',
             errorMsg: this.errMsg(e),
             clientIp,
-            isTest,
           });
           return undefined;
         }
@@ -559,7 +542,6 @@ export class AiGatewayService {
       errorCode: (lastErr && lastErr.code) || 'AI_UPSTREAM_ERROR',
       errorMsg: this.errMsg(lastErr),
       clientIp,
-      isTest,
     });
     throw lastErr || AiGatewayError.upstream(`模型 ${modelName} 暂无可用渠道`);
   }
@@ -802,25 +784,10 @@ export class AiGatewayService {
         errorCode: o.errorCode ?? null,
         errorMsg: o.errorMsg ?? null,
         clientIp: o.clientIp ?? null,
-        isTest: o.isTest ? 1 : 0,
       });
     } catch {
       // 记账失败不影响请求
     }
-  }
-
-  /**
-   * 是否测试调用：请求头 X-AI-Test / x-ai-test 为 1|true
-   * 测试调用同样记账，明细里 isTest=1，可筛选
-   */
-  private isTestRequest(ctx: any): boolean {
-    const h = (ctx && (ctx.headers || ctx.header)) || {};
-    const raw = h['x-ai-test'] ?? h['X-AI-Test'];
-    if (raw === undefined || raw === null) {
-      return false;
-    }
-    const v = String(raw).trim().toLowerCase();
-    return v === '1' || v === 'true' || v === 'yes';
   }
 
   /** 原子累加已用 token（配额统计）；异常吞掉 */

@@ -72,7 +72,6 @@ export class AiUsageService extends BaseService {
       errorCode: data.errorCode ?? null,
       errorMsg: data.errorMsg ?? null,
       clientIp: data.clientIp ?? null,
-      isTest: data.isTest ? 1 : 0,
       createTime: now as any,
       updateTime: now as any,
     });
@@ -98,14 +97,7 @@ export class AiUsageService extends BaseService {
     if (q.requestId) {
       qb.andWhere('a.requestId = :requestId', { requestId: q.requestId });
     }
-    const eqFields = [
-      'teamId',
-      'memberId',
-      'apiKeyId',
-      'channelId',
-      'status',
-      'isTest',
-    ];
+    const eqFields = ['teamId', 'memberId', 'apiKeyId', 'channelId', 'status'];
     for (const f of eqFields) {
       if (this.notEmpty(q[f])) {
         qb.andWhere(`a.${f} = :${f}`, { [f]: q[f] });
