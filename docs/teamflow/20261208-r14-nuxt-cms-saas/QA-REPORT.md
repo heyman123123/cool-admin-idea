@@ -2,23 +2,22 @@
 
 ## 验收结论
 
-**有缺陷**，暂不进入产品验收。
+**全部通过**，进入产品验收。
 
-- 无 P0、无 P1 缺陷；剩 1 个 P2（BUG-5）与 1 个历史遗留 P2（BUG-6）。
-- BUG-1（后端防刷）、BUG-2（表格高度 0）、BUG-3（菜单入口）、BUG-4（站点筛选/关键字搜索）均已复验关闭。
-- AC-1～AC-23 全部通过；AC-21 上轮失败的 BUG-4 已修复，核心条款（按 siteId 列出、启停、重置密码、不回显散列）全部满足。
+- 无 P0/P1 缺陷；P2 仅剩 BUG-6（历史遗留、非 R14 引入、本轮不修）；BUG-1～BUG-5 均已复验关闭。
+- AC-1～AC-23 全部通过；AC-21 的站点筛选、关键字搜索、状态筛选、手机/邮箱脱敏、启停、重置密码、不回显散列全部满足。
 - 前台读者主链路（SSR、404、SEO、多站点、限流 429/封禁、会员 httpOnly/SSR）全部通过。
-- 待前端处理：列表手机/邮箱未按 DESIGN S25 脱敏、缺状态筛选（BUG-5）；另发现 CMS「站点管理/内容模型」首屏不自动加载（BUG-6，历史遗留、非 R14 引入，建议产品决定是否本轮顺手修）。
-- 按归属转「前端修复」。
+- BUG-6（CMS「站点管理/内容模型」首屏不自动加载）为历史遗留、非 R14 引入，前端本轮按范围未修，保持 P2 记录，建议产品决定是否另开工单，不阻塞本需求。
+- 转「产品验收」。
 
 ## 环境与版本
 
 | 项 | 值 |
 |---|---|
-| 代码 | `feat/integration-verify` @ `c548c77`（本轮复验）；BUG-4 修复提交 `7d7243a`；`c548c77` 是其他需求的「feat: 完成开发」，只改了 AI 模块、`cms/views/article.vue`、`.gitignore`、`eps.json`，未触碰 R14 交付 |
-| 后端 8001 | PID 19713，cwd 本集成树 `cool-admin-midway`（构建产物），`PORT=8001 NODE_ENV=local node bootstrap.js`，日志 `/tmp/backend-8001-qa.log`（原 dev 实例中途退出，由 QA 拉起） |
-| 后端 8002 | PID 18161，`7d7243a` 后重新 `npm run build`，`PORT=8002 NODE_ENV=local node bootstrap.js`，日志 `/tmp/backend-8002-r4.log`；编译产物 `dist/.../saas/controller/admin/member.js` 含 `keyWordLikeFields` 与 `querySiteId` |
-| Nuxt 3000 | PID 21880，`NUXT_API_BASE=http://127.0.0.1:8002 PORT=3000 node .output/server/index.mjs`，日志 `/tmp/nuxt-3000.log` |
+| 代码 | `feat/integration-verify` @ `6e21541`（本轮复验）；BUG-5 前端 `6e930c6`（脱敏 + 状态下拉）、后端 `6e21541`（status 条件） |
+| 后端 8001 | dev wrapper（`wrap.js --keepalive --baseDir .../cool-admin-midway/dist`，PID 46011，本集成树），已加载 `6e21541` 代码；`/dev/` 代理目标 |
+| 后端 8002 | PID 46229，当前 `dist`（含 `queryStatus`）`PORT=8002 NODE_ENV=local node bootstrap.js`，日志 `/tmp/backend-8002-r5.log` |
+| Nuxt 3000 | 冒烟实例（PID 见 `/tmp/nuxt-r5.pid`），`NUXT_API_BASE=http://127.0.0.1:8002 PORT=3000 node .output/server/index.mjs`，日志 `/tmp/nuxt-r5.log`，冒烟后已停止 |
 | 后台 9000 | PID 32240，`vite`，cwd 本集成树 `cool-admin-vue`，`/dev/` 代理至 8001 |
 | 运行时 | Node v24.22.2；Nuxt 3.21.11；MySQL 8.0 / Redis（Docker） |
 | 数据库 | 验收中（约 19:5x）Docker MySQL/Redis 容器被外部重建、库被清空；已用 `docs/teamflow/20261208-r14-nuxt-cms-saas/seed-demo.sql` 恢复（2 站点 / 16 文章 / 2 会员）。基础用户表仅剩 `admin`、角色表 1 条，`/sys/user`、`/sys/role` 返回 0 条属数据缺失，不作为回归缺陷 |
@@ -55,7 +54,7 @@
 | AC-18 | 通过（静态） | `saas_member_identity(provider/data)`、`profile` JSON、`saas_role`/`saas_member_role` 实体与表存在；运行时角色判定未构造用例（最小可验证要求） |
 | AC-19 | 通过 | `/login` `/register` `/account` 200；登录 Set-Cookie `saas_access/saas_refresh; Max-Age=7200/604800; HttpOnly; SameSite=Lax`；Playwright `document.cookie` 返回空串；SSR `/account` 直出昵称「QA 改名」 |
 | AC-20 | 通过 | 匿名 `/account` → 302 `/login?redirect=/account`；伪造 cookie → 302；登录后资料/改密表单可用；改昵称后回显「QA 改名」，改密后新密码可登录 |
-| AC-21 | 通过 | BUG-2/3/4 均已复验关闭：侧边栏「站点会员」可见并跳转 `/saas/member`；表格 9 列、行可见；`info/page/update/resetPassword` 均 200 且无 `passwordHash`；启停、重置密码（UI 按钮 + 接口）通过。本轮 BUG-4 修复后：`siteId=1`→1 条、`siteId=2`→1 条、`keyWord` 命中→1 条/未命中→0 条、组合与分页均正确；9000 侧站点筛选 2→1 行、搜索用户名/邮箱命中 1/未命中 0。注：DESIGN S25 的脱敏与状态筛选另记 BUG-5（P2），不属于本 AC 条款 |
+| AC-21 | 通过 | BUG-2/3/4/5 均已复验关闭：侧边栏「站点会员」可见并跳转 `/saas/member`；表格 9 列、行可见；`info/page/update/resetPassword` 均 200，`info` 字段白名单无 `passwordHash`；启停、重置密码通过。筛选：`siteId=1/2` 各 1 条、`keyWord` 命中 1/未命中 0、`status=0/1` 与组合均正确；9000 侧站点筛选 2→1 行、搜索命中 1/未命中 0、状态「禁用」→0 行/「启用」→2 行、站点+状态→1 行。列表脱敏：手机 `138****1234`、邮箱 `q***@example.com`，空值 `—`；详情保留完整联系方式。S25 全部满足 |
 | AC-22 | 通过（R14 范围） | `cool-admin-nuxt` `pnpm type-check` 0 error、`pnpm build` 成功；`cool-admin-vue` `pnpm type-check`（vue-tsc）通过；`npx eslint src/modules/cms src/modules/saas` → No issues found。注：当前工作树另有其他 agent 未提交的 `modules/ai/*`、`cool-admin-vue/src/modules/ai/*` 改动会让全量 `npm run lint` 报 3 处 prettier，与 R14 交付无关 |
 | AC-23 | 通过 | `.gitignore` 覆盖 `.nuxt/.output/.nitro/.cache/node_modules/.env*/dist/*.log`；`pnpm build` 后 `git status` 未出现构建产物 |
 
@@ -108,21 +107,23 @@
 - **证据**：上述 6 组接口响应；`cool-admin-midway/src/modules/saas/controller/admin/member.ts` 的 `pageQueryOp`。
 - **归属**：后端。
 
-### BUG-5（P2，前端）列表手机/邮箱未按设计脱敏，且缺状态筛选
+### BUG-5（P2，前端）列表手机/邮箱未按设计脱敏，且缺状态筛选 —— 已修复，复验关闭
 
-- **复现**（本轮 9000，2026-12-08 20:2x 复测）：`/saas/member` 列表行直接显示完整邮箱 `qa_round2@example.com`；页头只有「站点」下拉与搜索框，无「状态」筛选。
+> **复验（`6e930c6` 前端 + `6e21541` 后端，8001/8002 换新代码后）**：列表邮箱 `q***@example.com`、手机 `138****1234`（临时写入验证后已恢复空值）、空值显示 `—`；页头新增「状态」筛选，选中后请求体为 `{"page":1,"size":20,"status":0}`；「禁用」→0 行、「启用」→2 行、站点+状态→1 行。接口层：`status=0/1`、字符串 `'0'/'1'`、与 `siteId`/`keyWord` 组合、分页均正确；临时停用 site2 会员后 `status=0`→1 条，恢复后→0 条。`status=2` 被忽略（非法枚举兜底，UI 不会发送），不作为缺陷。以下为原缺陷记录。
+
+- **复现**（第 3 轮 9000，2026-12-08 20:2x）：`/saas/member` 列表行直接显示完整邮箱 `qa_round2@example.com`；页头只有「站点」下拉与搜索框，无「状态」筛选。
 - **期望**：DESIGN §2.3/§无障碍与安全「手机/邮箱列表脱敏、详情完整」；验收截图清单 S25 明确要求「站点切换器、状态筛选、搜索、手机脱敏、邮箱脱敏」。
 - **实际**：列表列 `prop: 'phone' / 'email'` 无格式化脱敏（库中会员未填手机，手机列为空，未实现脱敏同样成立）；状态筛选控件缺失。
 - **证据**：截图 `r4-member-all.png`（完整邮箱可见）；`member.vue` 列定义与页头结构。接口白名单本身正确，不涉及数据泄露给无权限者。
 - **归属**：前端。
 
-### BUG-6（P2，前端，历史遗留、非 R14 引入）CMS「站点管理」「内容模型」首屏不自动加载
+### BUG-6（P2，前端，历史遗留、非 R14 引入）CMS「站点管理」「内容模型」首屏不自动加载 —— 本轮不修，待产品决定
 
 - **复现**：admin 登录 9000 → 侧边栏「内容管理 → 站点管理」，页面显示「暂无数据 / 共 0 条」，网络面板无 `POST /admin/cms/site/page`；点「刷新」后才发出请求并显示 2 个站点。`/cms/model` 同样：首屏无请求，点「刷新」才请求（库内该表为空，刷新后仍 0 行，但请求已发出）。
 - **期望**：进入页面即按默认参数加载列表。
 - **实际**：`site.vue` / `model.vue` 使用 `useCrud({ service: api })`，缺少第二个回调 `app => app.refresh()`；同仓库 pay 各页面与 `base/views/user/index.vue` 均为 `useCrud({ service }, app => app.refresh())`。
 - **证据**：截图 `r4-site-menu-nav.png`；Playwright 请求记录「进入 `/cms/site` 无 page 请求，点击刷新后 rows 0→2 并出现 `POST /admin/cms/site/page`」。
-- **归属**：前端。自 CMS 模块引入提交 `22b37a6` 起即如此，`7d7243a`、`c548c77` 均未改这两个文件，故不计入 R14 回归；建议产品决定本轮顺手修或另开工单。
+- **归属**：前端。自 CMS 模块引入提交 `22b37a6` 起即如此，`7d7243a`、`c548c77` 均未改这两个文件，故不计入 R14 回归。前端在 `6e930c6` 中说明按本步范围不修，保持原状；建议产品/owner 决定是否另开工单，不影响 R14 验收。
 
 ### 观察（P2，不单独阻塞）注册接口契约与文档不一致
 
@@ -130,16 +131,15 @@
 
 ## UI 与回归
 
-- 前台：首页/栏目/文章/404/登录/注册/个人中心截图齐全；390×844 移动端首页正常；429 页与 404 页均为 SSR HTML（非 JSON 空壳）。本轮回归冒烟：`/` 200、`/news` 200、`/article/demo-news-01` 200（`<title>城市醒来之前 · 特稿</title>`）、`/article/nope-r4` 404、`sitemap.xml`/`robots.txt` 200。
-- 后台：`admin/123456` 可登录；`/cms/article` 正常（10 行、7 列表头、高度 453.75px）；`/saas/member` 正常（2 行、9 列、高度 209px）；`/cms/site` 首屏空态需手动刷新（BUG-6，历史遗留）；`/sys/user`、`/sys/role` 因数据库重置后基础数据仅剩 admin/1 角色，接口 200 但列表 0 条，属环境数据缺失，不作为缺陷。
+- 前台：首页/栏目/文章/404/登录/注册/个人中心截图齐全；390×844 移动端首页正常；429 页与 404 页均为 SSR HTML（非 JSON 空壳）。本轮回归冒烟（3000）：`/` 200（32,058B）、`/news` 200（33,144B）、`/article/demo-news-01` 200（26,232B，HTML 含 `<title>城市醒来之前 · 特稿</title>` 与正文「第一班车」）、`/article/nope-r5` 404、`sitemap.xml` 200、`robots.txt` 200。
+- 后台：`admin/123456` 可登录；`/cms/article` 正常（10 行、7 列表头、高度 453.75px）；`/saas/member` 正常（2 行、9 列、高度 209px，邮箱 `q***@example.com`、手机 `—`/`138****1234`、状态筛选可用）；`/cms/site` 首屏空态需手动刷新（BUG-6，历史遗留、本轮不修）；`/sys/user`、`/sys/role` 因数据库重置后基础数据仅剩 admin/1 角色，接口 200 但列表 0 条，属环境数据缺失，不作为缺陷。
 - 数据一致性：禁用会员后登录 401，启用后恢复；重置密码后旧密码 401、新密码 200；跨站重置被拒。
 - 数据库在验收中途被外部容器重建，重置前后关键链路都留有实测记录；重置后用 seed 恢复并复测通过。基础用户/角色数据未随 seed 恢复，旧后台页面的人数据回归本轮无法复测，已在上方注明。
 
 ## 发布建议
 
-不发布。结论「有缺陷」，转「前端修复」。
+可进入产品验收。结论「全部通过」。
 
-1. BUG-1、BUG-2、BUG-3、BUG-4 已关闭；AC-1～AC-23 全部通过，无 P0/P1。
-2. 前端修 BUG-5：列表手机/邮箱脱敏、补状态筛选，按 DESIGN S25 复验。
-3. BUG-6（CMS「站点管理/内容模型」首屏不自动加载）为历史遗留、非 R14 引入，建议产品决定本轮顺手修或另开工单。
-4. BUG-5 修复后回到 QA 复验；复验通过且无 P0/P1 再转产品验收。本轮不设 done。
+1. BUG-1～BUG-5 已关闭；AC-1～AC-23 全部通过，无 P0/P1；P2 仅剩 BUG-6（非 R14 引入、本轮不修）。
+2. BUG-6（CMS「站点管理/内容模型」首屏不自动加载）为历史遗留、非 R14 引入，前端本轮按范围未修，保持 P2 记录；建议产品决定是否另开工单，不阻塞 R14。
+3. 转「产品验收」；是否发布由产品验收与决策验收决定。本轮不设 done。
