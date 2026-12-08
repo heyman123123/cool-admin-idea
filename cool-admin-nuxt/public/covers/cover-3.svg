@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750">
+  <rect width="1200" height="750" fill="#F7F4EE"/>
+  <g stroke="#33302A" stroke-opacity="0.12" stroke-width="1">
+    <path d="M0 0l750 750M150 0l750 750M300 0l750 750M450 0l750 750M600 0l750 750M750 0l750 750M900 0l750 750"/>
+  </g>
+  <rect x="80" y="80" width="1040" height="590" fill="none" stroke="#8A5A12" stroke-width="3"/>
+  <text x="110" y="600" font-family="Georgia, 'Songti SC', serif" font-size="120" fill="#33302A">记录</text>
+  <rect x="110" y="120" width="120" height="6" fill="#8A5A12"/>
+</svg>

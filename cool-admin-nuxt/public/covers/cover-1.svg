@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="750" viewBox="0 0 1200 750">
+  <rect width="1200" height="750" fill="#F1ECE2"/>
+  <g stroke="#161512" stroke-opacity="0.12" stroke-width="1">
+    <path d="M0 0l750 750M150 0l750 750M300 0l750 750M450 0l750 750M600 0l750 750M750 0l750 750M900 0l750 750"/>
+  </g>
+  <rect x="80" y="80" width="1040" height="590" fill="none" stroke="#B03A1E" stroke-width="3"/>
+  <text x="110" y="600" font-family="Georgia, 'Songti SC', serif" font-size="120" fill="#161512">城市</text>
+  <rect x="110" y="120" width="120" height="6" fill="#B03A1E"/>
+</svg>

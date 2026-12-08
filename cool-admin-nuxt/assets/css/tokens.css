@@ -1,0 +1,78 @@
+:root {
+  --paper: #f7f4ee;
+  --paper-2: #f1ece2;
+  --paper-3: #e9e2d4;
+  --surface: #ffffff;
+  --ink: #161512;
+  --ink-soft: #33302a;
+  --muted: #6a6357;
+  --faint: #9a9284;
+  --line: #ded7c9;
+  --line-strong: #c2b9a7;
+  --accent: #b03a1e;
+  --accent-ink: #8e2c14;
+  --accent-soft: rgba(176, 58, 30, 0.09);
+  --success: #1d6b43;
+  --success-soft: rgba(29, 107, 67, 0.1);
+  --danger: #a32a1d;
+  --danger-soft: rgba(163, 42, 29, 0.1);
+  --warning: #8a5a12;
+  --focus: var(--accent);
+
+  --font-display: "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+  --font-sans: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --fs-12: 12px;
+  --fs-13: 13px;
+  --fs-14: 14px;
+  --fs-16: 16px;
+  --fs-17: 17px;
+  --fs-20: 20px;
+  --fs-24: 24px;
+  --fs-32: 32px;
+  --fs-40: 40px;
+  --fs-52: 52px;
+
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 24px;
+  --sp-6: 32px;
+  --sp-7: 48px;
+  --sp-8: 64px;
+  --sp-9: 96px;
+
+  --r-img: 2px;
+  --r-input: 4px;
+  --r-pill: 999px;
+  --shadow-pop: 0 12px 40px rgba(20, 19, 15, 0.12);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-img: 320ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --shell: 1280px;
+  --reading: 720px;
+  --gutter: 24px;
+}
+
+@media (max-width: 639px) {
+  :root {
+    --gutter: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur: 0ms;
+    --dur-img: 0ms;
+  }
+  * {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
