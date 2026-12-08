@@ -4,8 +4,8 @@
 
 **全部通过**，进入产品验收。
 
-- 无 P0/P1 缺陷；P2 仅剩 BUG-6（历史遗留、非 R14 引入、本轮不修）；BUG-1～BUG-5 均已复验关闭。
-- AC-1～AC-23 全部通过；AC-21 的站点筛选、关键字搜索、状态筛选、手机/邮箱脱敏、启停、重置密码、不回显散列全部满足。
+- 无 P0/P1 缺陷；P2 仅剩 BUG-6（历史遗留、非 R14 引入、本轮不修）；BUG-1～BUG-5、BUG-PM-1 均已复验关闭。
+- AC-1～AC-23 全部通过；AC-19 静默续期（过期 access + 有效 refresh）已实测恢复；AC-21 的站点筛选、关键字搜索、状态筛选、手机/邮箱脱敏、启停、重置密码、不回显散列全部满足。
 - 前台读者主链路（SSR、404、SEO、多站点、限流 429/封禁、会员 httpOnly/SSR）全部通过。
 - BUG-6（CMS「站点管理/内容模型」首屏不自动加载）为历史遗留、非 R14 引入，前端本轮按范围未修，保持 P2 记录，建议产品决定是否另开工单，不阻塞本需求。
 - 转「产品验收」。
@@ -14,11 +14,11 @@
 
 | 项 | 值 |
 |---|---|
-| 代码 | `feat/integration-verify` @ `6e21541`（本轮复验）；BUG-5 前端 `6e930c6`（脱敏 + 状态下拉）、后端 `6e21541`（status 条件） |
-| 后端 8001 | dev wrapper（`wrap.js --keepalive --baseDir .../cool-admin-midway/dist`，PID 46011，本集成树），已加载 `6e21541` 代码；`/dev/` 代理目标 |
-| 后端 8002 | PID 46229，当前 `dist`（含 `queryStatus`）`PORT=8002 NODE_ENV=local node bootstrap.js`，日志 `/tmp/backend-8002-r5.log` |
-| Nuxt 3000 | 冒烟实例（PID 见 `/tmp/nuxt-r5.pid`），`NUXT_API_BASE=http://127.0.0.1:8002 PORT=3000 node .output/server/index.mjs`，日志 `/tmp/nuxt-r5.log`，冒烟后已停止 |
-| 后台 9000 | PID 32240，`vite`，cwd 本集成树 `cool-admin-vue`，`/dev/` 代理至 8001 |
+| 代码 | `feat/integration-verify` @ `124b816`（本轮复验）；BUG-PM-1 修复 `124b816`；此前分支清理 `e69c9d3`（Revert AI 模块）+ `f050689`（忽略运行器产物），R14 交付不受影响 |
+| 后端 8001 | dev wrapper（本集成树），本轮未使用（已退出）；接口与 UI 验证走 8002 |
+| 后端 8002 | PID 81794，当前 `dist`（含 `queryStatus`）`PORT=8002 NODE_ENV=local node bootstrap.js`，日志 `/tmp/backend-8002-r6.log`（为清空限流计数重启） |
+| Nuxt 3000 | PID 82084，`124b816` 重新 `pnpm build` 后 `NUXT_API_BASE=http://127.0.0.1:8002 PORT=3000 node .output/server/index.mjs`，日志 `/tmp/nuxt-r6b.log`（复验后已停止） |
+| 后台 9000 | PID 32240，`vite`，cwd 本集成树 `cool-admin-vue` |
 | 运行时 | Node v24.22.2；Nuxt 3.21.11；MySQL 8.0 / Redis（Docker） |
 | 数据库 | 验收中（约 19:5x）Docker MySQL/Redis 容器被外部重建、库被清空；已用 `docs/teamflow/20261208-r14-nuxt-cms-saas/seed-demo.sql` 恢复（2 站点 / 16 文章 / 2 会员）。基础用户表仅剩 `admin`、角色表 1 条，`/sys/user`、`/sys/role` 返回 0 条属数据缺失，不作为回归缺陷 |
 
@@ -52,7 +52,7 @@
 | AC-16 | 通过 | register/login/refresh/logout/me/改资料/改密全部实测可用；login 支持 username 与 email 标识；返回统一 `{code,message,data}` |
 | AC-17 | 通过 | 重复注册 409「用户名、手机或邮箱已注册」；不存在账号与错密码均 401「账号或密码不正确」；弱密码/短密码 400 统一规则文案 |
 | AC-18 | 通过（静态） | `saas_member_identity(provider/data)`、`profile` JSON、`saas_role`/`saas_member_role` 实体与表存在；运行时角色判定未构造用例（最小可验证要求） |
-| AC-19 | 通过 | `/login` `/register` `/account` 200；登录 Set-Cookie `saas_access/saas_refresh; Max-Age=7200/604800; HttpOnly; SameSite=Lax`；Playwright `document.cookie` 返回空串；SSR `/account` 直出昵称「QA 改名」 |
+| AC-19 | 通过 | `/login` `/register` `/account` 200；登录 Set-Cookie `saas_access/saas_refresh; Max-Age=7200/604800; HttpOnly; SameSite=Lax`；Playwright `document.cookie` 返回空串；SSR `/account` 直出昵称「QA 改名」。本轮续期复验（`124b816`）：过期 1h 的 access + 有效 refresh 请求 `/account` → 200 且 HTML 含用户名、下发 2 条新 cookie；换新 cookie 再请求 → 200 且无 Set-Cookie；过期 access + 有效 refresh 请求 `/` → 200、2 条新 cookie；refresh 已被消费 → 302 `/login?redirect=/account` 并下发 2 条 `Max-Age=0` 删除 cookie |
 | AC-20 | 通过 | 匿名 `/account` → 302 `/login?redirect=/account`；伪造 cookie → 302；登录后资料/改密表单可用；改昵称后回显「QA 改名」，改密后新密码可登录 |
 | AC-21 | 通过 | BUG-2/3/4/5 均已复验关闭：侧边栏「站点会员」可见并跳转 `/saas/member`；表格 9 列、行可见；`info/page/update/resetPassword` 均 200，`info` 字段白名单无 `passwordHash`；启停、重置密码通过。筛选：`siteId=1/2` 各 1 条、`keyWord` 命中 1/未命中 0、`status=0/1` 与组合均正确；9000 侧站点筛选 2→1 行、搜索命中 1/未命中 0、状态「禁用」→0 行/「启用」→2 行、站点+状态→1 行。列表脱敏：手机 `138****1234`、邮箱 `q***@example.com`，空值 `—`；详情保留完整联系方式。S25 全部满足 |
 | AC-22 | 通过（R14 范围） | `cool-admin-nuxt` `pnpm type-check` 0 error、`pnpm build` 成功；`cool-admin-vue` `pnpm type-check`（vue-tsc）通过；`npx eslint src/modules/cms src/modules/saas` → No issues found。注：当前工作树另有其他 agent 未提交的 `modules/ai/*`、`cool-admin-vue/src/modules/ai/*` 改动会让全量 `npm run lint` 报 3 处 prettier，与 R14 交付无关 |
@@ -117,6 +117,16 @@
 - **证据**：截图 `r4-member-all.png`（完整邮箱可见）；`member.vue` 列定义与页头结构。接口白名单本身正确，不涉及数据泄露给无权限者。
 - **归属**：前端。
 
+### BUG-PM-1（P1，前端）access 过期后静默续期失败，会员被登出且 refresh 被白白消费 —— 已修复，复验关闭
+
+> **复验（`124b816`，`pnpm build` 后 3000 → 8002）**：临时会员 `refresh_qa_02`（site1），用后端密钥签发「合法签名、已过期 1 小时」的 access 配有效 refresh：① `/account` → **200**，HTML 直出用户名，响应带 `saas_access Max-Age=7200` + `saas_refresh Max-Age=604800`；② 用新 cookie 再请求 → 200，`Set-Cookie` 数 0；③ `/` → 200，下发 2 条新 cookie；④ 同一 refresh 先被消费后再请求 `/account` → **302** `/login?redirect=/account`，下发 2 条 `Max-Age=0` 删除 cookie。正常登录后 `/account` 200、匿名 `/account` 302 均未回归。以下为 PM 验收缺陷记录。
+
+- **现象**：会员登录 2 小时后 access 过期，刷新 `/account` 被 302 到 `/login`，7 天 refresh 被白白消费。
+- **根因**：`getMember()` 续期成功后仍读请求里的旧 access；`refreshSession()` 的 `setCookie` 只写在内部 `/api/auth/me` 子请求响应，未回写页面响应。
+- **修复**：续期后直接用返回的新 access 请求 `/me`；新增 `syncRequestCookies()` 合并 Set-Cookie 到请求头；新增 `server/middleware/session.ts` 在页面事件上续期并写页面响应。
+- **证据**：上述 4 组 curl（状态码、Set-Cookie 头、HTML 用户名）；后端直连 refresh 二次使用 401「刷新令牌无效或已吊销」。
+- **归属**：前端（`cool-admin-nuxt`）。
+
 ### BUG-6（P2，前端，历史遗留、非 R14 引入）CMS「站点管理」「内容模型」首屏不自动加载 —— 本轮不修，待产品决定
 
 - **复现**：admin 登录 9000 → 侧边栏「内容管理 → 站点管理」，页面显示「暂无数据 / 共 0 条」，网络面板无 `POST /admin/cms/site/page`；点「刷新」后才发出请求并显示 2 个站点。`/cms/model` 同样：首屏无请求，点「刷新」才请求（库内该表为空，刷新后仍 0 行，但请求已发出）。
@@ -140,6 +150,6 @@
 
 可进入产品验收。结论「全部通过」。
 
-1. BUG-1～BUG-5 已关闭；AC-1～AC-23 全部通过，无 P0/P1；P2 仅剩 BUG-6（非 R14 引入、本轮不修）。
+1. BUG-1～BUG-5、BUG-PM-1 已关闭；AC-1～AC-23 全部通过，无 P0/P1；P2 仅剩 BUG-6（非 R14 引入、本轮不修）。
 2. BUG-6（CMS「站点管理/内容模型」首屏不自动加载）为历史遗留、非 R14 引入，前端本轮按范围未修，保持 P2 记录；建议产品决定是否另开工单，不阻塞 R14。
 3. 转「产品验收」；是否发布由产品验收与决策验收决定。本轮不设 done。
