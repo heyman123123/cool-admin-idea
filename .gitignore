@@ -41,3 +41,13 @@ coverage/
 
 # Agent 工作区（并行 worktree / 临时目录，不入库）
 .agents/
+
+# Nuxt3 前台产物与本地环境
+cool-admin-nuxt/.nuxt/
+cool-admin-nuxt/.output/
+cool-admin-nuxt/.nitro/
+cool-admin-nuxt/.cache/
+cool-admin-nuxt/dist/
+cool-admin-nuxt/node_modules/
+cool-admin-nuxt/.env
+cool-admin-nuxt/.env.*
