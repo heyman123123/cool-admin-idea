@@ -1,5 +1,5 @@
 <template>
-	<div class="saas-member">
+	<cl-crud ref="Crud">
 		<el-alert
 			v-if="errorMessage"
 			type="error"
@@ -12,33 +12,30 @@
 				<el-button link type="danger" @click="retry">重试</el-button>
 			</template>
 		</el-alert>
+		<cl-row>
+			<cl-refresh-btn />
+			<cl-flex1 />
+			<cl-filter label="站点">
+				<cl-select
+					prop="siteId"
+					:options="siteOptions"
+					clearable
+					filterable
+					:width="220"
+				/>
+			</cl-filter>
+			<cl-search-key placeholder="搜索用户名、手机、邮箱或昵称" :width="260" />
+		</cl-row>
 
-		<cl-crud ref="Crud">
-			<cl-row>
-				<cl-refresh-btn />
-				<cl-flex1 />
-				<cl-filter label="站点">
-					<cl-select
-						prop="siteId"
-						:options="siteOptions"
-						clearable
-						filterable
-						:width="220"
-					/>
-				</cl-filter>
-				<cl-search-key placeholder="搜索用户名、手机、邮箱或昵称" :width="260" />
-			</cl-row>
+		<cl-row>
+			<cl-table ref="Table" />
+		</cl-row>
 
-			<cl-row>
-				<cl-table ref="Table" />
-			</cl-row>
-
-			<cl-row>
-				<cl-flex1 />
-				<cl-pagination />
-			</cl-row>
-		</cl-crud>
-	</div>
+		<cl-row>
+			<cl-flex1 />
+			<cl-pagination />
+		</cl-row>
+	</cl-crud>
 </template>
 
 <script lang="ts" setup>
