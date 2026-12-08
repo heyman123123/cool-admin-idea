@@ -88,3 +88,15 @@ Nuxt 只经 `server/api/**` 调这些接口，浏览器不直连后端；站点�
   - 同一假 slug ×5：`negativeCacheHits` 0→4，`totalRequests` 80→85。
   - `/open/cms/security` 统计持续累加：`totalRequests=85, negativeCacheHits=4, notFoundHits=25, rateLimited=9`。
   - 门禁：`npx eslint src/modules/cms/service/guard.ts` → No issues found。
+
+### QA 复验缺陷修复记录（BUG-4：站点会员列表筛选/搜索不生效）
+
+- 现象：`POST /admin/saas/member/page` 传 `siteId=1` 或 `siteId=2` 都返回两条（含对方站点）；`keyWord=qa_site2_r3` 与不存在的关键字都返回两条。
+- 根因：`member.ts` 的 `pageQueryOp` 只配了 `select` 与数据权限 `where`，没有声明 `fieldEq`/`keyWordLikeFields`，框架不会把 `siteId`、`keyWord` 转成查询条件，UI 控件成为无效参数。
+- 修复：补 `keyWordLikeFields: ['a.username','a.phone','a.email','a.nickname']`；站点筛选在 `where` 中按入参 `siteId` 追加 `a.siteId = :querySiteId`，与既有 `cmsSiteIds` 数据权限条件叠加（先站点权限，再用户筛选）。返回字段仍为白名单，不含 `passwordHash`。
+- 验证（8001，修复后热更新；库内 site1 `qa_round2`、site2 `qa_site2_r3`）：
+  - 无筛选 `total=2`；`siteId=1` → 1 条（qa_round2）；`siteId=2` → 1 条（qa_site2_r3）。
+  - `keyWord=qa_site2_r3` → 1 条；`keyWord=no-such-user-xyz` → 0 条。
+  - 组合：`siteId=1 + keyWord=qa_site2_r3` → 0；`siteId=2 + keyWord=qa_site2_r3` → 1；`siteId=1 + keyWord=qa_round2` → 1。
+  - 分页：`size=1, siteId=1` → `total=1`，第 2 页为空；所有返回行无 `passwordHash`。
+  - 门禁：`npx eslint src/modules/saas/controller/admin/member.ts` → No issues found。

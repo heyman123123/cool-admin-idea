@@ -21,16 +21,24 @@ import { SaasAuthService } from '../../service/auth';
       'a.createTime',
       'a.updateTime',
     ],
+    // 关键字搜索用户名列（框架按 keyWord 参数生成 LIKE 条件）
+    keyWordLikeFields: ['a.username', 'a.phone', 'a.email', 'a.nickname'],
     where: (ctx: any) => {
+      const wheres: any[] = [];
+      // 站点筛选：后台下拉传 siteId，需在数据权限之外再收窄
+      const siteId = Number(ctx?.request?.body?.siteId);
+      if (siteId) {
+        wheres.push(['a.siteId = :querySiteId', { querySiteId: siteId }, true]);
+      }
       const ids = ctx && ctx.cmsSiteIds;
-      if (!ids || ids === 'ALL') return [];
-      return [
-        [
+      if (ids && ids !== 'ALL') {
+        wheres.push([
           'a.siteId IN (:...cmsSiteIds)',
           { cmsSiteIds: ids.length ? ids : [-1] },
           true,
-        ],
-      ];
+        ]);
+      }
+      return wheres;
     },
   },
   before: (ctx: any) => {
