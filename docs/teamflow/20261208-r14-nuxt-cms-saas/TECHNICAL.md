@@ -76,3 +76,15 @@ Nuxt 只经 `server/api/**` 调这些接口，浏览器不直连后端；站点�
 - BUG-3：文章无 `articleId`、未发布、跨站和负缓存命中统一通过 `CoolCommException(..., 404)` 返回真 404；补充单元级调用验证，错误对象 `statusCode=404`。
 - BUG-4：新增 CMS 对外请求保护：按 IP+站点滑动窗口 60 次/分钟；5 分钟内累计 20 次文章 404 后封禁 10 分钟；超限抛 429 并设置 `Retry-After`。
 - BUG-5：新增 URL slug 大小写/首尾斜杠归一化、进程内 45 秒负缓存兜底，以及 `/open/cms/security` 只读统计（总请求、负缓存命中、404、429 计数）。
+
+### QA 复验缺陷修复记录（BUG-1：防刷计数按请求重置）
+
+- 现象：同一 IP 直连 `GET /open/cms/article/detail` 65 次全部 200；连续 22 次不存在 slug 后真实 slug 仍 200；`GET /open/cms/security` 恒为全 0。
+- 根因：`CmsOpenGuardService` 继承 `BaseService`，而 `BaseService` 声明为 `ScopeEnum.Request`；计数器 `Map`/`bannedUntil` 存在实例字段上，每次请求新建实例即清零，后端负缓存、限流、封禁、统计全部失效。
+- 修复：`guard.ts` 不再继承 `BaseService`（本服务只使用入参 `ctx`，未使用基类能力），改为 `@Provide() + @Scope(ScopeEnum.Singleton)`，计数跨请求共享。接口与阈值不变；多实例部署仍需替换为共享 Redis 实现（原设计已注明）。
+- 验证（8001，修复后热更新）：
+  - 同一 `X-Forwarded-For` 连续 65 次详情：60×200 + 5×429，429 带 `Retry-After: 60`。
+  - 另一 IP 连续 22 次不存在 slug：20×404 + 2×429；随后真实 slug 返回 429 且 `Retry-After: 600`。
+  - 同一假 slug ×5：`negativeCacheHits` 0→4，`totalRequests` 80→85。
+  - `/open/cms/security` 统计持续累加：`totalRequests=85, negativeCacheHits=4, notFoundHits=25, rateLimited=9`。
+  - 门禁：`npx eslint src/modules/cms/service/guard.ts` → No issues found。

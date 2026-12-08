@@ -1,5 +1,5 @@
-import { Provide } from '@midwayjs/core';
-import { BaseService, CoolCommException } from '@cool-midway/core';
+import { Provide, Scope, ScopeEnum } from '@midwayjs/core';
+import { CoolCommException } from '@cool-midway/core';
 
 interface Counter {
   requests: number[];
@@ -12,9 +12,13 @@ interface Counter {
  *
  * 计数使用进程内窗口，Redis/网关不可用时仍能保护单实例；部署多实例时
  * 可将本服务替换为共享 Redis 实现，接口契约保持不变。
+ *
+ * 必须是单例：BaseService 是 Request 作用域，继承会让计数随每次请求归零。
+ * 计数器只依赖入参 ctx，不注入请求上下文。
  */
 @Provide()
-export class CmsOpenGuardService extends BaseService {
+@Scope(ScopeEnum.Singleton)
+export class CmsOpenGuardService {
   private readonly counters = new Map<string, Counter>();
   private readonly negativeCache = new Map<string, number>();
   private totalRequests = 0;
