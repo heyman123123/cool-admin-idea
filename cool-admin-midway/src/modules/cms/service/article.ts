@@ -177,7 +177,7 @@ export class CmsArticleService extends BaseService {
         'c.channelId = a.channelId AND c.lang = :lang',
         { lang }
       )
-      .select('a.*')
+      // 同 open.ts：分页不能用原始 select，否则 distinct 子查询报 a_id 未知
       .addSelect('b.title', 'b_title')
       .addSelect('b.summary', 'b_summary')
       .addSelect('c.name', 'c_name');
@@ -220,7 +220,8 @@ export class CmsArticleService extends BaseService {
       .addOrderBy('a.id', 'DESC');
 
     const total = await qb.getCount();
-    qb.skip((pageNo - 1) * size).take(size);
+    // 两个 leftJoin 都是 1:1，offset/limit 不会产生重复行，也避开 distinct 子查询
+    qb.offset((pageNo - 1) * size).limit(size);
     const { entities, raw } = await qb.getRawAndEntities();
     const list = entities.map((e, i) => ({
       ...e,

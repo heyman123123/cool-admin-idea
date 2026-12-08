@@ -49,6 +49,27 @@ access JWT 有效期 2 小时，refresh JWT 有效期 7 天，均带 `type、sit
 
 实现后执行 `npm run lint`；接口联调需要 MySQL/Redis 运行并准备一个启用的 `cms_site`。
 
+### CMS 对外只读接口（R14 前台消费）
+
+Nuxt 只经 `server/api/**` 调这些接口，浏览器不直连后端；站点由 Nuxt 按域名解析成 `code` 后透传。统一返回 `{ code, message, data }`，`code=1000` 为成功。
+
+| 方法 | 路径 | 入参 | 返回 |
+| --- | --- | --- | --- |
+| GET | `/open/cms/site` | `code` | 站点信息：`id/name/code/domain/logo/defaultLang/langs/theme/seo` |
+| GET | `/open/cms/channel` | `code`、`lang?` | 栏目树，节点含 `id/parentId/code/type/orderNum/name/path/seo/_fallback/children` |
+| GET | `/open/cms/article` | `code`、`lang?`、`channelId?`、`channelCode?`、`page?`、`size?`（上限 50） | `{ list, pagination: { page, size, total } }`，条目含 `id/channelId/cover/author/isTop/isRecommend/publishedAt/title/summary/slug/seo/_fallback` |
+| GET | `/open/cms/article/detail` | `code`、`lang?`、`id` 或 `slug` | 文章详情；不存在、未发布、跨站、负缓存命中均返回 **HTTP 404** |
+| GET | `/open/cms/security` | 无 | 进程内防刷统计：`totalRequests/negativeCacheHits/notFoundHits/rateLimited` |
+
+只返回 `status=2` 且 `publishedAt<=now` 的内容；`lang` 缺失时回退站点 `defaultLang`，再缺则用原文并置 `_fallback=true`。同一 IP+站点 60 次/分钟，5 分钟内 20 次文章 404 后封禁 10 分钟，超限返回 **429** 并带 `Retry-After`。
+
+### 缺陷修复记录（R14 联调：`GET /open/cms/article` 500）
+
+- 现象：`GET /open/cms/article?code=demo&lang=zh-cn&page=1&size=10` 返回 `{"code":1001,"message":"Unknown column 'distinctAlias.a_id' in 'field list'"}`，导致首页、栏目页、sitemap 全部 500。
+- 根因：查询用 `.select('a.*')` 选原始列后再 `skip/take` 分页。TypeORM 在有 join 时会把 skip/take 改写成 `SELECT DISTINCT distinctAlias.a_id ...` 子查询，而原始 select 不会把 `id` 映射成 `a_id`，MySQL 报未知列。
+- 修复：`open.ts` 与后台 `article.ts` 的分页查询去掉 `.select('a.*')`（交给 TypeORM 按实体别名选择列），并把 `skip/take` 改为 `offset/limit`；两处 leftJoin 都是 1:1，不会产生重复行。缓存键与返回结构不变。
+- 验证：`npm run lint` 0 problem；8001 实测列表 `code=1000`，demo `total=14`、newsdemo `total=2`、`channelCode=tech` `total=2`；size=5 翻 4 页共 14 条 id 无重复；后台 `/admin/cms/article/page` 带管理员 token 返回 200 且含 `title/channelName`；3000 首页/`/news`/文章/sitemap 均 200，不存在的 slug 仍 404。
+
 ### QA 缺陷修复记录（BUG-2～BUG-5）
 
 - BUG-2：复现确认 8001 的旧进程工作目录为 `/Users/mopeiji/Desktop/cool-admin-idea/cool-admin-midway`，不是本交付分支；当前提交构建后的独立进程在 8002 已注册 `/app/saas/auth/login`，POST 请求进入业务并返回“站点不存在或未启用”（404），不是路由 Not Found。结论为运行环境未部署目标提交，代码无需改路由。

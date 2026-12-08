@@ -180,7 +180,8 @@ export class CmsOpenService extends BaseService {
         'b.articleId = a.id AND b.lang = :lang',
         { lang }
       )
-      .select('a.*')
+      // 不写 select('a.*')：分页时 TypeORM 会生成 distinct 子查询，
+      // 原始 select 不会把 id 映射成 a_id，导致 Unknown column 'distinctAlias.a_id'
       .addSelect('b.title', 'b_title')
       .addSelect('b.summary', 'b_summary')
       .addSelect('b.slug', 'b_slug')
@@ -200,7 +201,8 @@ export class CmsOpenService extends BaseService {
       .addOrderBy('a.id', 'DESC');
 
     const total = await qb.getCount();
-    qb.skip((page - 1) * size).take(size);
+    // leftJoin 语言表是 1:1，用 offset/limit 直接分页，避免 skip/take 的 distinct 子查询
+    qb.offset((page - 1) * size).limit(size);
     const { entities, raw } = await qb.getRawAndEntities();
     const list = entities.map((e, i) => {
       const r = raw[i] || {};
