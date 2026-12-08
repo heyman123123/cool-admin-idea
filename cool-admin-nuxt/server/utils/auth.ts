@@ -60,9 +60,42 @@ async function requestMe(
   });
 }
 
-async function refreshSession(event: any, site: SiteInfo) {
+/**
+ * 把响应上的 Set-Cookie 同步回请求 cookie，保证同一页面渲染期间后续 SSR 子请求
+ * 使用续期后的新 token（h3 的 fetchWithEvent 每次调用都会读取请求头）。
+ */
+function syncRequestCookies(event: any): void {
+  const raw = event?.node?.res?.getHeader?.('set-cookie');
+  if (!raw) return;
+  const lines = Array.isArray(raw) ? raw : [String(raw)];
+  const jar = new Map<string, string>();
+  for (const pair of String(event?.node?.req?.headers?.cookie || '').split(';')) {
+    const index = pair.indexOf('=');
+    if (index > 0) jar.set(pair.slice(0, index).trim(), pair.slice(index + 1).trim());
+  }
+  for (const line of lines) {
+    const [pair] = String(line).split(';');
+    const index = pair.indexOf('=');
+    if (index <= 0) continue;
+    const name = pair.slice(0, index).trim();
+    const value = pair.slice(index + 1).trim();
+    if (!value || /(?:^|;)\s*max-age=0(?:;|$)/i.test(String(line))) jar.delete(name);
+    else jar.set(name, value);
+  }
+  if (event?.node?.req?.headers) {
+    event.node.req.headers.cookie = [...jar]
+      .map(([name, value]) => `${name}=${value}`)
+      .join('; ');
+  }
+}
+
+/** 用 refresh 换新 token；成功返回新 token（已写 cookie），失败清 cookie 并返回 null。 */
+export async function refreshSession(
+  event: any,
+  site: SiteInfo
+): Promise<AuthTokens | null> {
   const refreshToken = getCookie(event, REFRESH_COOKIE);
-  if (!refreshToken) return false;
+  if (!refreshToken) return null;
   const result = await backendRequest<AuthTokens & { member: SaasMember }>(
     event,
     '/app/saas/auth/refresh',
@@ -70,10 +103,12 @@ async function refreshSession(event: any, site: SiteInfo) {
   );
   if (!result.ok || !result.data || !result.data.accessToken) {
     clearAuthCookies(event);
-    return false;
+    syncRequestCookies(event);
+    return null;
   }
   setAuthCookies(event, result.data);
-  return true;
+  syncRequestCookies(event);
+  return result.data;
 }
 
 /** 读取登录态：access 失效时用 refresh 静默续期，失败即清 cookie。 */
@@ -86,16 +121,13 @@ export async function getMember(
   if (!accessToken) return null;
   let result = await requestMe(event, site, accessToken);
   if (!result.ok) {
-    const refreshed = await refreshSession(event, site);
-    if (!refreshed) {
-      clearAuthCookies(event);
-      return null;
-    }
-    const nextAccess = getCookie(event, ACCESS_COOKIE);
-    if (!nextAccess) return null;
-    result = await requestMe(event, site, nextAccess);
+    // 续期后必须直接用返回的新 access，不能回头读请求里的旧 cookie
+    const tokens = await refreshSession(event, site);
+    if (!tokens) return null;
+    result = await requestMe(event, site, tokens.accessToken);
     if (!result.ok || !result.data) {
       clearAuthCookies(event);
+      syncRequestCookies(event);
       return null;
     }
   }
