@@ -100,3 +100,15 @@ Nuxt 只经 `server/api/**` 调这些接口，浏览器不直连后端；站点�
   - 组合：`siteId=1 + keyWord=qa_site2_r3` → 0；`siteId=2 + keyWord=qa_site2_r3` → 1；`siteId=1 + keyWord=qa_round2` → 1。
   - 分页：`size=1, siteId=1` → `total=1`，第 2 页为空；所有返回行无 `passwordHash`。
   - 门禁：`npx eslint src/modules/saas/controller/admin/member.ts` → No issues found。
+
+### BUG-5 后端部分：后台会员列表消费 `status` 筛选
+
+- 现象：前端已下发 `{"status":0}` / `{"status":1}`，但 `POST /admin/saas/member/page` 返回结果不变（`status=0` 仍返回启用会员）。
+- 根因：与 BUG-4 同类，`pageQueryOp.where` 只消费 `siteId` 与 `cmsSiteIds`，未把 `status` 转成条件。
+- 修复：`where` 中在 `status` 为 `0/1`（兼容字符串）时追加 `a.status = :queryStatus`。必须显式判断 `0`，不能依赖 truthy。
+- 验证（8003，当前 `dist` 构建）：
+  - 两名会员均启用：`status=0` → 0 条，`status=1` → 2 条。
+  - 用后台 update 将 site2 会员停用：`status=0` → 1 条（该会员），`status=1` → 1 条（site1 会员）；`siteId=2&status=0` → 1，`siteId=2&status=1` → 0。
+  - 测试后已恢复该会员为启用（`total=2`）。
+  - 门禁：`npx eslint src/modules/saas/controller/admin/member.ts` → No issues found。
+- 说明：`status` 为 `0` 时不能写成 `if (status)`；手机/邮箱脱敏与状态下拉属前端，已由前端 `6e930c6` 完成。

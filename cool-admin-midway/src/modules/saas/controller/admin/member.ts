@@ -30,6 +30,15 @@ import { SaasAuthService } from '../../service/auth';
       if (siteId) {
         wheres.push(['a.siteId = :querySiteId', { querySiteId: siteId }, true]);
       }
+      // 状态筛选：0（禁用）也必须生效，不能用 truthy 判断
+      const status = ctx?.request?.body?.status;
+      if ([0, 1, '0', '1'].includes(status)) {
+        wheres.push([
+          'a.status = :queryStatus',
+          { queryStatus: Number(status) },
+          true,
+        ]);
+      }
       const ids = ctx && ctx.cmsSiteIds;
       if (ids && ids !== 'ALL') {
         wheres.push([
