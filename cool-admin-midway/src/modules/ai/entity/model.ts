@@ -3,6 +3,7 @@ import { Column, Entity, Index } from 'typeorm';
 
 /**
  * AI 对外逻辑模型契约
+ * 定价统一用 USD / 1K tokens，对外报价与结算均以此为基准换算。
  */
 @Entity('ai_model')
 export class AiModelEntity extends BaseEntity {
@@ -25,6 +26,24 @@ export class AiModelEntity extends BaseEntity {
     default: 0,
   })
   isPublic: number;
+
+  @Column({
+    comment: '输入单价（USD / 1K tokens）',
+    type: 'decimal',
+    precision: 12,
+    scale: 6,
+    default: 0,
+  })
+  priceIn: string;
+
+  @Column({
+    comment: '输出单价（USD / 1K tokens）',
+    type: 'decimal',
+    precision: 12,
+    scale: 6,
+    default: 0,
+  })
+  priceOut: string;
 
   @Column({
     comment: '状态',
