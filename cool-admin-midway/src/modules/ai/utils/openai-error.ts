@@ -103,7 +103,7 @@ export function buildOpenAIErrorBody(
 
 /**
  * 任意错误 → OpenAI 兼容响应 {status, body}
- * - AiGatewayError：按其状态码 / 错误码
+ * - AiGatewayError：按其状态码 / 错误码；上游 4xx 原样透出
  * - 上游超时类（ECONNABORTED/ETIMEDOUT）：504 AI_TIMEOUT
  * - 其它：502 AI_UPSTREAM_ERROR
  */
@@ -112,8 +112,20 @@ export function toOpenAIError(err: unknown): {
   body: OpenAIErrorBody;
 } {
   if (err instanceof AiGatewayError) {
+    // 上游 4xx 原样透出：客户传参错误不该被包装成 502，
+    // 同时让网关的 isRetryable() 判定为非可重试，避免换渠道重复烧钱。
+    let status = err.httpStatus;
+    const upstreamStatus = Number((err as any).data?.upstreamStatus);
+    if (
+      status === 502 &&
+      Number.isFinite(upstreamStatus) &&
+      upstreamStatus >= 400 &&
+      upstreamStatus < 500
+    ) {
+      status = upstreamStatus;
+    }
     return {
-      status: err.httpStatus,
+      status,
       body: buildOpenAIErrorBody(err.message, err.code),
     };
   }
