@@ -14,6 +14,14 @@ import { AiGatewayError, toOpenAIError } from '../utils/openai-error';
 import { estimateMessagesTokens, estimateTokens } from '../utils/tokens';
 
 /** 内存兜底 usage（无上游 usage 且未估算时的零值） */
+/** 请求体上限：2MB（含历史上下文） */
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+/** 单次请求消息条数上限 */
+const MAX_MESSAGES = 200;
+/** 单条消息字符数上限 */
+const MAX_MESSAGE_CHARS = 200_000;
+
+/** 内存兜底 usage（无上游 usage 且未估算时的零值） */
 const EMPTY_USAGE: NormalizedUsage = {
   prompt_tokens: 0,
   completion_tokens: 0,
@@ -344,16 +352,64 @@ export class AiGatewayService {
     if (ctx && typeof ctx.set === 'function') {
       ctx.set('X-Request-Id', requestId);
     }
+    this.assertRequestWithinLimits(ctx, body);
     const ak = await this.authenticate(ctx);
     if (modelName) {
       await this.resolveModel(modelName);
       await this.keyService.checkPermission(ak, modelName, this.clientIp(ctx));
-      await this.rateLimitService.check(ak, this.estimatePromptTokens(body));
+      const estimate = this.estimatePromptTokens(body);
+      await this.rateLimitService.check(ak, estimate);
+      // 原子预占配额，避免并发请求同时通过检查后超卖
+      // 预占 = prompt 估算 + 输出预算，避免按极小的 prompt 值预占导致配额形同虚设
+      const reserved = await this.keyService.reserveTokens(
+        ak,
+        estimate + this.outputBudgetOf(body)
+      );
+      (ak as any).__reserved = reserved;
     } else {
       await this.keyService.checkPermission(ak, '', this.clientIp(ctx));
     }
     await this.rateLimitService.acquire(ak.id);
     return { ak, requestId, isTest: this.isTestRequest(ctx) };
+  }
+
+  /**
+   * 请求体基本防护：消息条数、单条内容长度、整体体积上限。
+   * 目的是挡住超大 body 打爆内存，以及用超长上下文刷成本的请求。
+   */
+  private assertRequestWithinLimits(ctx: any, body: any): void {
+    const rawLength = Number(
+      (ctx && ctx.request && ctx.request.header &&
+        ctx.request.header['content-length']) ||
+        (ctx && ctx.headers && ctx.headers['content-length']) ||
+        0
+    );
+    if (rawLength > MAX_BODY_BYTES) {
+      throw new AiGatewayError(
+        'AI_INVALID_REQUEST',
+        `请求体过大（上限 ${Math.floor(MAX_BODY_BYTES / 1024 / 1024)}MB）`,
+        413
+      );
+    }
+    if (body && Array.isArray(body.messages)) {
+      if (body.messages.length > MAX_MESSAGES) {
+        throw new AiGatewayError(
+          'AI_INVALID_REQUEST',
+          `消息条数过多（上限 ${MAX_MESSAGES} 条）`,
+          400
+        );
+      }
+      for (const msg of body.messages) {
+        const content = msg && msg.content;
+        if (typeof content === 'string' && content.length > MAX_MESSAGE_CHARS) {
+          throw new AiGatewayError(
+            'AI_INVALID_REQUEST',
+            `单条消息过长（上限 ${MAX_MESSAGE_CHARS} 字符）`,
+            400
+          );
+        }
+      }
+    }
   }
 
   /** 非流式 chat 主路径（含兜底换渠道） */
@@ -436,7 +492,7 @@ export class AiGatewayService {
           clientIp,
           isTest,
         });
-        await this.safeAddUsedTokens(ak.id, res.usage);
+        await this.safeSettle(ak, res.usage);
         return res.data;
       } catch (e: any) {
         lastErr = e;
@@ -472,6 +528,7 @@ export class AiGatewayService {
       clientIp,
       isTest,
     });
+    await this.safeSettleFailure(ak, promptTokens);
     throw lastErr || AiGatewayError.upstream(`模型 ${modelName} 暂无可用渠道`);
   }
 
@@ -531,7 +588,7 @@ export class AiGatewayService {
           clientIp,
           isTest,
         });
-        await this.safeAddUsedTokens(ak.id, res.usage);
+        await this.safeSettle(ak, res.usage);
         // 流已正常结束（data: [DONE] 已写）
         return undefined;
       } catch (e: any) {
@@ -585,6 +642,7 @@ export class AiGatewayService {
       clientIp,
       isTest,
     });
+    await this.safeSettleFailure(ak, this.estimatePromptTokens(body));
     throw lastErr || AiGatewayError.upstream(`模型 ${modelName} 暂无可用渠道`);
   }
 
@@ -698,17 +756,51 @@ export class AiGatewayService {
 
   /**
    * 对外模型名 → 渠道真实模型名。
-   * 约定：渠道 models 为上游真实模型名数组；命中则用原名，仅一个则用唯一真实名，
-   * 多个且未命中时取首个（无独立映射表时的最佳努力，渠道池已按逻辑模型聚合）。
+   * 优先级：渠道 extraConfig.modelMap 显式映射 → models 里同名 → 渠道只有一个模型。
+   * 都没有时**抛错**而不是猜一个：静默路由到别的模型会让客户拿到错误结果却不报错。
    */
   private resolveUpstreamModel(
     channel: AiChannelEntity,
     logical: string
   ): string {
+    const mapped = this.readModelMap(channel);
+    if (mapped[logical]) {
+      return mapped[logical];
+    }
     const list = this.parseStringArray(channel && channel.models);
-    if (list.length === 0) return logical;
     if (list.includes(logical)) return logical;
-    return list[0];
+    if (list.length === 1) return list[0];
+    throw AiGatewayError.upstream(
+      `渠道「${channel && channel.name}」缺少 ${logical} 的模型映射，请在渠道 extraConfig.modelMap 中配置`
+    );
+  }
+
+  /** 解析渠道 extraConfig.modelMap：{ "对外模型名": "上游模型名" } */
+  private readModelMap(channel: AiChannelEntity): Record<string, string> {
+    const raw = channel && (channel as any).extraConfig;
+    if (!raw) return {};
+    try {
+      const conf = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const map = conf && conf.modelMap;
+      if (!map || typeof map !== 'object') return {};
+      const out: Record<string, string> = {};
+      for (const key of Object.keys(map)) {
+        const value = map[key];
+        if (typeof value === 'string' && value) out[String(key)] = value;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+
+  /** 输出预算：优先取请求的 max_tokens，否则按 1024 兜底 */
+  private outputBudgetOf(body: any): number {
+    const raw = Number(body && (body.max_tokens ?? body.max_completion_tokens));
+    if (Number.isFinite(raw) && raw > 0) {
+      return Math.min(Math.trunc(raw), 32000);
+    }
+    return 1024;
   }
 
   /** 估算本次请求 prompt token（用于配额/限流预判） */
@@ -873,6 +965,47 @@ export class AiGatewayService {
     }
     const v = String(raw).trim().toLowerCase();
     return v === '1' || v === 'true' || v === 'yes';
+  }
+
+  /**
+   * 结算配额：预占过就多退少补，没预占（不限配额）就按实际累加。
+   * 结算后清掉预占标记，避免重复结算。
+   */
+  private async safeSettle(
+    ak: AiApiKeyEntity,
+    usage?: NormalizedUsage | null
+  ): Promise<void> {
+    try {
+      const reserved = Number((ak as any).__reserved) || 0;
+      const total = usage ? Number(usage.total_tokens) || 0 : 0;
+      (ak as any).__reserved = 0;
+      if (reserved > 0) {
+        await this.keyService.settleTokens(ak.id, reserved, total);
+      } else if (total > 0) {
+        await this.keyService.addUsedTokens(ak.id, total);
+      }
+    } catch {
+      // 计量异常不影响响应
+    }
+  }
+
+  /**
+   * 失败结算：按 prompt 估算退掉多余的预占，避免失败请求把配额永久吃掉。
+   */
+  private async safeSettleFailure(
+    ak: AiApiKeyEntity,
+    fallbackTokens: number
+  ): Promise<void> {
+    try {
+      const reserved = Number((ak as any).__reserved) || 0;
+      if (!reserved) {
+        return;
+      }
+      (ak as any).__reserved = 0;
+      await this.keyService.settleTokens(ak.id, reserved, fallbackTokens || 0);
+    } catch {
+      // 忽略
+    }
   }
 
   /** 原子累加已用 token（配额统计）；异常吞掉 */

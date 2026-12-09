@@ -114,7 +114,8 @@ describe('router 熔断', () => {
     await svc.reportSuccess(2);
     expect(await svc.isCircuitOpen(2)).toBe(false);
     const last = updates[updates.length - 1];
-    expect(last.patch).toEqual({ status: 1, failCount: 0 });
+    // 只清失败计数，不再强行把状态改成启用（避免覆盖人工停用/维护）
+    expect(last.patch).toEqual({ failCount: 0 });
   });
 
   it('reportSuccess 记录 EWMA 延迟', async () => {
