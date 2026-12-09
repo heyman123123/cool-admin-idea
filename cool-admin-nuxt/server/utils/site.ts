@@ -35,9 +35,24 @@ const CODE_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
 
 function domainMap(event: any): Record<string, string> {
   try {
-    const raw = String(useRuntimeConfig(event).siteDomains || '{}');
-    const map = JSON.parse(raw);
-    return map && typeof map === 'object' ? map : {};
+    const conf: any = useRuntimeConfig(event).siteDomains;
+    // Nitro 会把形如 JSON 的环境变量自动反序列化成对象，
+    // 因此这里既要兼容字符串，也要兼容已经解析好的对象。
+    const map =
+      conf && typeof conf === 'object'
+        ? conf
+        : JSON.parse(String(conf || '{}'));
+    if (!map || typeof map !== 'object') {
+      return {};
+    }
+    const out: Record<string, string> = {};
+    for (const key of Object.keys(map)) {
+      const value = map[key];
+      if (typeof value === 'string' && value) {
+        out[String(key).toLowerCase()] = value;
+      }
+    }
+    return out;
   } catch {
     return {};
   }
