@@ -173,6 +173,21 @@ declare namespace Eps {
 		lastCheckResult?: string;
 
 		/**
+		 * 上游剩余额度摘要（Magpie quotas 等）
+		 */
+		quotaSummary?: string;
+
+		/**
+		 * 上游额度快照 JSON（usage + quotas）
+		 */
+		quotaSnapshot?: string;
+
+		/**
+		 * 上游额度同步时间
+		 */
+		quotaSyncTime?: string;
+
+		/**
 		 * 额外配置 JSON
 		 */
 		extraConfig?: string;
@@ -288,6 +303,11 @@ declare namespace Eps {
 		 * 客户端 IP
 		 */
 		clientIp?: string;
+
+		/**
+		 * 是否测试调用（渠道探活 / 带 X-AI-Test 的网关请求）
+		 */
+		isTest?: number;
 
 		/**
 		 * 创建时间
@@ -2272,6 +2292,73 @@ declare namespace Eps {
 		[key: string]: any;
 	}
 
+	interface SaasMemberEntity {
+		/**
+		 * ID
+		 */
+		id?: number;
+
+		/**
+		 * 站点ID
+		 */
+		siteId?: number;
+
+		/**
+		 * 用户名
+		 */
+		username?: string;
+
+		/**
+		 * 手机
+		 */
+		phone?: string;
+
+		/**
+		 * 邮箱
+		 */
+		email?: string;
+
+		/**
+		 * 昵称
+		 */
+		nickname?: string;
+
+		/**
+		 * 密码散列
+		 */
+		passwordHash?: string;
+
+		/**
+		 * 自定义资料
+		 */
+		profile?: any;
+
+		/**
+		 * 状态
+		 */
+		status?: number;
+
+		/**
+		 * 最后登录时间
+		 */
+		lastLoginTime?: Date;
+
+		/**
+		 * 创建时间
+		 */
+		createTime?: string;
+
+		/**
+		 * 更新时间
+		 */
+		updateTime?: string;
+
+		/**
+		 * 任意键值
+		 */
+		[key: string]: any;
+	}
+
 	interface SpaceInfoEntity {
 		/**
 		 * ID
@@ -2668,6 +2755,11 @@ declare namespace Eps {
 		list: TaskInfoEntity[];
 	}
 
+	interface SaasMemberPageResponse {
+		pagination: PagePagination;
+		list: SaasMemberEntity[];
+	}
+
 	interface AiApikey {
 		/**
 		 * 重置平台Key
@@ -2747,6 +2839,11 @@ declare namespace Eps {
 		pullModels(data?: any): Promise<any>;
 
 		/**
+		 * 同步上游剩余额度
+		 */
+		syncQuota(data?: any): Promise<any>;
+
+		/**
 		 * 启用停用渠道
 		 */
 		setStatus(data?: any): Promise<any>;
@@ -2791,6 +2888,7 @@ declare namespace Eps {
 		 */
 		permission: {
 			pullModels: string;
+			syncQuota: string;
 			setStatus: string;
 			delete: string;
 			update: string;
@@ -2806,6 +2904,7 @@ declare namespace Eps {
 		 */
 		_permission: {
 			pullModels: boolean;
+			syncQuota: boolean;
 			setStatus: boolean;
 			delete: boolean;
 			update: boolean;
@@ -5114,6 +5213,40 @@ declare namespace Eps {
 		request: Request;
 	}
 
+	interface SaasMember {
+		/**
+		 * resetPassword
+		 */
+		resetPassword(data?: any): Promise<any>;
+
+		/**
+		 * 修改
+		 */
+		update(data?: any): Promise<any>;
+
+		/**
+		 * 单个信息
+		 */
+		info(data?: any): Promise<SaasMemberEntity>;
+
+		/**
+		 * 分页查询
+		 */
+		page(data?: any): Promise<SaasMemberPageResponse>;
+
+		/**
+		 * 权限标识
+		 */
+		permission: { resetPassword: string; update: string; info: string; page: string };
+
+		/**
+		 * 权限状态
+		 */
+		_permission: { resetPassword: boolean; update: boolean; info: boolean; page: boolean };
+
+		request: Request;
+	}
+
 	interface RequestOptions {
 		url: string;
 		method?: "OPTIONS" | "GET" | "HEAD" | "POST" | "PUT" | "DELETE" | "TRACE" | "CONNECT";
@@ -5177,5 +5310,6 @@ declare namespace Eps {
 		recycle: { data: RecycleData };
 		space: { info: SpaceInfo; type: SpaceType };
 		task: { info: TaskInfo };
+		saas: { member: SaasMember };
 	};
 }

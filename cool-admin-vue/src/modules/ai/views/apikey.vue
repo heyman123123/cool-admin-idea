@@ -20,21 +20,13 @@
 					{{ memberMap[scope.row.memberId] || '—' }}
 				</template>
 				<template #column-allowedModels="{ scope }">
-					<template v-if="modelList(scope.row).length">
-						<el-tag
-							v-for="m in modelList(scope.row)"
-							:key="m"
-							size="small"
-							effect="plain"
-							class="model-tag"
-						>
-							{{ m }}
-						</el-tag>
-					</template>
-					<span v-else class="text-muted">全部模型</span>
+					<ai-collapse-tags :items="modelList(scope.row)" empty-text="全部模型" />
 				</template>
 				<template #column-status="{ scope }">
 					<ai-status-tag :value="scope.row.status" :options="apiKeyStatusOptions" />
+				</template>
+				<template #column-tokenRemain="{ scope }">
+					<span class="cell-mono">{{ remainText(scope.row) }}</span>
 				</template>
 			</cl-table>
 		</cl-row>
@@ -68,6 +60,7 @@ import {
 } from '../index';
 import AiStatusTag from '../components/status-tag.vue';
 import AiSecretKeyDialog from '../components/secret-key-dialog.vue';
+import AiCollapseTags from '../components/collapse-tags.vue';
 
 const { service } = useCool();
 const teamMap = reactive<Record<number, string>>({});
@@ -98,6 +91,17 @@ async function memberOptions() {
 
 function modelList(row: any): string[] {
 	return parseJson(row.allowedModels, []) || [];
+}
+
+/** 平台 Key 剩余 token：有配额则 配额-已用，否则不限 */
+function remainText(row: any) {
+	const used = Number(row?.usedTokens) || 0;
+	const quota = row?.tokenQuota == null || row?.tokenQuota === '' ? null : Number(row.tokenQuota);
+	if (quota == null || !isFinite(quota) || quota <= 0) {
+		return `已用 ${used} / 不限`;
+	}
+	const remain = Math.max(0, quota - used);
+	return `${remain} / ${quota}（已用 ${used}）`;
 }
 
 async function modelOptions() {
@@ -153,6 +157,7 @@ const Table = useTable({
 		{ label: '允许模型', prop: 'allowedModels', minWidth: 180 },
 		{ label: 'RPM', prop: 'rpm', width: 90, align: 'right' },
 		{ label: 'RPD', prop: 'rpd', width: 90, align: 'right' },
+		{ label: '剩余 Token', prop: 'tokenRemain', minWidth: 200 },
 		{ label: '过期时间', prop: 'expiresAt', minWidth: 170 },
 		{ label: '状态', prop: 'status', width: 110 },
 		{ label: '最近使用', prop: 'lastUsedTime', minWidth: 170 },
@@ -278,14 +283,5 @@ const Upsert = useUpsert({
 .cell-mono {
 	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	font-size: 13px;
-}
-
-.model-tag {
-	margin-right: 6px;
-	margin-bottom: 4px;
-}
-
-.text-muted {
-	color: var(--el-text-color-placeholder);
 }
 </style>

@@ -14,13 +14,29 @@
 					<span class="cell-mono">{{ scope.row.apiKeyPrefix ? scope.row.apiKeyPrefix + '••••••' : '未配置' }}</span>
 				</template>
 				<template #column-models="{ scope }">
-					<el-tag v-for="m in parseJson(scope.row.models, [])" :key="m" size="small" effect="plain" class="model-tag">
-						{{ m }}
-					</el-tag>
-					<span v-if="!parseJson(scope.row.models, []).length" class="text-muted">全部</span>
+					<ai-collapse-tags :items="parseJson(scope.row.models, [])" empty-text="全部" />
 				</template>
 				<template #column-status="{ scope }">
 					<ai-status-tag :value="scope.row.status" :options="channelStatusOptions" />
+				</template>
+				<template #column-usedTokens="{ scope }">
+					<span v-if="meterOf(scope.row).usedTokens != null" class="cell-mono">
+						{{ formatNumber(meterOf(scope.row).usedTokens) }}
+					</span>
+					<span v-else class="quota-empty">—</span>
+				</template>
+				<template #column-remainSummary="{ scope }">
+					<div
+						v-if="meterOf(scope.row).remainSummary"
+						class="quota-cell"
+						@click="openMeter(scope.row)"
+					>
+						<span class="quota-summary" :title="meterOf(scope.row).remainSummary">
+							{{ meterOf(scope.row).remainSummary }}
+						</span>
+						<el-button link type="primary" size="small">明细</el-button>
+					</div>
+					<span v-else class="quota-empty">—</span>
 				</template>
 			</cl-table>
 		</cl-row>
@@ -29,6 +45,65 @@
 			<cl-flex1 />
 			<cl-pagination />
 		</cl-row>
+
+		<el-dialog
+			v-model="meterVisible"
+			:title="meterTitle"
+			width="720px"
+			destroy-on-close
+		>
+			<div v-if="meterDetail" class="meter-detail">
+				<div class="meter-kpi">
+					<div class="kpi">
+						<div class="kpi-label">周期已用 Tokens</div>
+						<div class="kpi-val">{{ formatNumber(meterDetail.usedTokens || 0) }}</div>
+						<div class="kpi-sub">
+							Prompt {{ formatNumber(meterDetail.usage?.input || 0) }}
+							· Completion {{ formatNumber(meterDetail.usage?.output || 0) }}
+							· {{ meterDetail.usage?.period || '—' }}
+						</div>
+					</div>
+					<div class="kpi">
+						<div class="kpi-label">剩余额度</div>
+						<div class="kpi-val remain">{{ meterDetail.remainSummary || '—' }}</div>
+						<div class="kpi-sub">同步于 {{ meterDetail.syncedAt || '—' }}</div>
+					</div>
+				</div>
+
+				<div class="meter-block-title">账户剩余</div>
+				<el-table :data="meterAccounts" size="small" border empty-text="暂无账户额度">
+					<el-table-column label="账户" min-width="160">
+						<template #default="{ row }">{{ row.label }}</template>
+					</el-table-column>
+					<el-table-column label="窗口" min-width="120" prop="window" />
+					<el-table-column label="已用" width="120" align="right">
+						<template #default="{ row }">{{ row.usedText }}</template>
+					</el-table-column>
+					<el-table-column label="剩余" width="140" align="right">
+						<template #default="{ row }">{{ row.remainText }}</template>
+					</el-table-column>
+				</el-table>
+
+				<div class="meter-block-title">模型用量（Tokens）</div>
+				<el-table :data="meterModels" size="small" border max-height="280" empty-text="暂无模型用量">
+					<el-table-column label="模型" min-width="200" show-overflow-tooltip>
+						<template #default="{ row }">{{ row.name || row.id }}</template>
+					</el-table-column>
+					<el-table-column label="调用" width="90" align="right">
+						<template #default="{ row }">{{ formatNumber(row.calls) }}</template>
+					</el-table-column>
+					<el-table-column label="Prompt" width="110" align="right">
+						<template #default="{ row }">{{ formatNumber(row.input) }}</template>
+					</el-table-column>
+					<el-table-column label="Completion" width="120" align="right">
+						<template #default="{ row }">{{ formatNumber(row.output) }}</template>
+					</el-table-column>
+					<el-table-column label="总 Tokens" width="120" align="right">
+						<template #default="{ row }">{{ formatNumber(row.totalTokens) }}</template>
+					</el-table-column>
+				</el-table>
+			</div>
+		</el-dialog>
 
 		<cl-upsert ref="Upsert">
 			<!-- 模型配置面板：填好地址与 Key 后一键拉取上游模型，逐行勾选并指定类型 -->
@@ -122,12 +197,20 @@ defineOptions({
 	name: 'ai-channel'
 });
 
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useCrud, useTable, useUpsert } from '@cool-vue/crud';
 import { useCool } from '/@/cool';
-import { useAiService, fetchAiList, channelStatusOptions, capabilityOptions, parseJson } from '../index';
+import {
+	useAiService,
+	fetchAiList,
+	channelStatusOptions,
+	capabilityOptions,
+	parseJson,
+	formatNumber
+} from '../index';
 import AiStatusTag from '../components/status-tag.vue';
+import AiCollapseTags from '../components/collapse-tags.vue';
 
 interface ModelRow {
 	name: string;
@@ -136,6 +219,88 @@ interface ModelRow {
 }
 
 const { service } = useCool();
+
+const meterVisible = ref(false);
+const meterRow = ref<any>(null);
+
+/** 解析渠道额度快照 */
+function meterOf(row: any) {
+	const snap = parseJson<any>(row?.quotaSnapshot, null);
+	if (snap && typeof snap === 'object') {
+		return {
+			usedTokens:
+				snap.usedTokens != null
+					? Number(snap.usedTokens)
+					: snap.usage?.totalTokens != null
+						? Number(snap.usage.totalTokens)
+						: null,
+			remainSummary: snap.remainSummary || row?.quotaSummary || '',
+			usage: snap.usage || null,
+			models: Array.isArray(snap.models) ? snap.models : [],
+			quotas: Array.isArray(snap.quotas) ? snap.quotas : [],
+			syncedAt: snap.syncedAt || row?.quotaSyncTime || ''
+		};
+	}
+	// 无快照时尽力从摘要识别
+	return {
+		usedTokens: null,
+		remainSummary: row?.quotaSummary || '',
+		usage: null,
+		models: [],
+		quotas: [],
+		syncedAt: row?.quotaSyncTime || ''
+	};
+}
+
+function openMeter(row: any) {
+	meterRow.value = row;
+	meterVisible.value = true;
+}
+
+const meterDetail = computed(() => (meterRow.value ? meterOf(meterRow.value) : null));
+const meterTitle = computed(() =>
+	meterRow.value ? `用量明细 · ${meterRow.value.name || ''}` : '用量明细'
+);
+
+const meterAccounts = computed(() => {
+	const quotas = meterDetail.value?.quotas || [];
+	const rows: any[] = [];
+	for (const q of quotas) {
+		const label = [q.name || q.provider, q.user].filter(Boolean).join(' ') || '账户';
+		const wins = Array.isArray(q.windows) && q.windows.length ? q.windows : [null];
+		for (const w of wins) {
+			if (!w) {
+				rows.push({
+					label,
+					window: '—',
+					usedText: '—',
+					remainText: q.balance ? `余额 ${q.balance}` : '—'
+				});
+				continue;
+			}
+			let usedText = '—';
+			let remainText = '—';
+			if (w.unlimited) {
+				usedText = '—';
+				remainText = '不限';
+			} else if (w.usedAmount != null && w.limitAmount != null) {
+				usedText = `${formatNumber(w.usedAmount)}${w.unit ? ' ' + w.unit : ''}`;
+				remainText = `${formatNumber(w.remainAmount ?? Math.max(0, w.limitAmount - w.usedAmount))} / ${formatNumber(w.limitAmount)}`;
+			} else if (w.display) {
+				usedText = w.display;
+				remainText =
+					w.remaining != null ? `剩余 ${Math.round(Number(w.remaining))}%` : w.display;
+			} else if (w.used != null || w.remaining != null) {
+				usedText = w.used != null ? `已用 ${Math.round(Number(w.used))}%` : '—';
+				remainText = w.remaining != null ? `剩余 ${Math.round(Number(w.remaining))}%` : '—';
+			}
+			rows.push({ label, window: w.name || '额度', usedText, remainText });
+		}
+	}
+	return rows;
+});
+
+const meterModels = computed(() => meterDetail.value?.models || []);
 
 /** 模型名 → 能力（来自 ai_model 目录，用于编辑回显） */
 const modelCapabilityMap = ref<Record<string, string>>({});
@@ -262,7 +427,7 @@ async function persistCapabilities(rows: ModelRow[]) {
 	}
 }
 
-// 测试连通
+// 测试连通（成功时附带上游用量/剩余额度，若厂商支持）
 function onTest(row: any) {
 	const loading = ElMessage({ message: '正在测试连通…', duration: 0, type: 'info' });
 	service
@@ -270,9 +435,34 @@ function onTest(row: any) {
 		.then((res: any) => {
 			loading.close();
 			if (res?.ok) {
-				ElMessage.success(`连通正常，耗时 ${res.latencyMs}ms`);
+				const meter = res.meter;
+				const parts = [`连通正常，耗时 ${res.latencyMs}ms`];
+				if (meter?.usedTokens != null) {
+					parts.push(`已用 Tokens ${formatNumber(meter.usedTokens)}`);
+				}
+				if (meter?.remainSummary) {
+					parts.push(`剩余 ${meter.remainSummary}`);
+				}
+				ElMessage.success({ message: parts.join('\n'), duration: 5000, showClose: true });
 			} else {
 				ElMessage.error(`连通失败：${res?.error || '未知错误'}`);
+			}
+			Crud.value?.refresh();
+		})
+		.catch(() => loading.close());
+}
+
+// 同步上游剩余额度
+function onSyncQuota(row: any) {
+	const loading = ElMessage({ message: '正在同步剩余额度…', duration: 0, type: 'info' });
+	service
+		.request({ url: '/admin/ai/channel/syncQuota', method: 'POST', data: { id: row.id } })
+		.then((res: any) => {
+			loading.close();
+			if (res?.ok) {
+				ElMessage.success(res.summary ? `已同步：${res.summary}` : '已同步剩余额度');
+			} else {
+				ElMessage.warning(res?.error || '该上游暂不支持剩余额度');
 			}
 			Crud.value?.refresh();
 		})
@@ -315,10 +505,12 @@ const Table = useTable({
 		{ label: '权重', prop: 'weight', width: 90, align: 'right' },
 		{ label: '优先级', prop: 'priority', width: 90, align: 'right' },
 		{ label: '状态', prop: 'status', width: 120 },
+		{ label: '已用 Tokens', prop: 'usedTokens', width: 130, align: 'right' },
+		{ label: '剩余额度', prop: 'remainSummary', minWidth: 240 },
 		{ label: '最近检测', prop: 'lastCheckTime', minWidth: 170 },
 		{
 			type: 'op',
-			width: 240,
+			width: 300,
 			buttons: [
 				'edit',
 				{
@@ -326,6 +518,13 @@ const Table = useTable({
 					type: 'primary',
 					onClick({ scope }: any) {
 						onTest(scope.row);
+					}
+				},
+				{
+					label: '同步额度',
+					type: 'success',
+					onClick({ scope }: any) {
+						onSyncQuota(scope.row);
 					}
 				},
 				{
@@ -433,13 +632,74 @@ const Upsert = useUpsert({
 	font-size: 13px;
 }
 
-.model-tag {
-	margin-right: 6px;
-	margin-bottom: 4px;
+.quota-cell {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+	min-width: 0;
 }
 
-.text-muted {
+.quota-summary {
+	display: inline-block;
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 12px;
+	color: var(--el-text-color-regular);
+}
+
+.quota-empty {
 	color: var(--el-text-color-placeholder);
+}
+
+.meter-detail {
+	.meter-kpi {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 12px;
+		margin-bottom: 16px;
+	}
+
+	.kpi {
+		border: 1px solid var(--el-border-color-lighter);
+		border-radius: 8px;
+		padding: 12px 14px;
+		background: var(--el-fill-color-blank);
+	}
+
+	.kpi-label {
+		font-size: 12px;
+		color: var(--el-text-color-secondary);
+	}
+
+	.kpi-val {
+		margin-top: 4px;
+		font-size: 20px;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		word-break: break-all;
+	}
+
+	.kpi-val.remain {
+		font-size: 13px;
+		font-weight: 500;
+		line-height: 1.45;
+	}
+
+	.kpi-sub {
+		margin-top: 4px;
+		font-size: 12px;
+		color: var(--el-text-color-placeholder);
+	}
+
+	.meter-block-title {
+		margin: 14px 0 8px;
+		font-size: 14px;
+		font-weight: 600;
+	}
 }
 
 .model-config {
