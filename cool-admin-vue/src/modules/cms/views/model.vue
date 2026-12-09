@@ -178,5 +178,8 @@ const Upsert = useUpsert({
 	}
 });
 
-const Crud = useCrud({ service: api });
+// cl-crud 首次挂载不会自动请求，必须显式 refresh，否则首屏列表为空（BUG-6）
+const Crud = useCrud({ service: api }, app => {
+	app.refresh();
+});
 </script>

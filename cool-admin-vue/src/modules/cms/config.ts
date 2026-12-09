@@ -22,6 +22,11 @@ export default (): ModuleConfig => {
 				meta: { label: '文章管理' },
 				path: '/cms/article',
 				component: () => import('./views/article.vue')
+			},
+			{
+				meta: { label: '分发记录' },
+				path: '/cms/distribution',
+				component: () => import('./views/distribution.vue')
 			}
 		]
 	};
