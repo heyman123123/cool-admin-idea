@@ -2,7 +2,7 @@ import { BaseEntity } from '../../base/entity/base';
 import { Column, Entity, Index } from 'typeorm';
 
 /**
- * AI 调用明细（无金额，requestId 幂等）
+ * AI 调用明细（requestId 幂等；cost 为按模型单价结算的成本）
  */
 @Entity('ai_usage_log')
 export class AiUsageLogEntity extends BaseEntity {
@@ -36,6 +36,15 @@ export class AiUsageLogEntity extends BaseEntity {
 
   @Column({ comment: '合计 token', type: 'int', default: 0 })
   totalTokens: number;
+
+  @Column({
+    comment: '本次成本（USD）',
+    type: 'decimal',
+    precision: 16,
+    scale: 6,
+    default: 0,
+  })
+  cost: string;
 
   @Column({ comment: '多模态口径 JSON', type: 'text', nullable: true })
   extraUsage: string;
