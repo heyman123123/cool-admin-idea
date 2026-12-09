@@ -7,6 +7,7 @@ import { AiUsageLogEntity } from '../entity/usage_log';
 import { AiTeamEntity } from '../entity/team';
 import { AiMemberEntity } from '../entity/member';
 import { AiModelEntity } from '../entity/model';
+import { AiUsageDailyEntity } from '../entity/usage_daily';
 import {
   DataScope,
   getScope as resolveDataScope,
@@ -40,6 +41,9 @@ export class AiUsageService extends BaseService {
 
   @InjectEntityModel(AiModelEntity)
   modelEntity: Repository<AiModelEntity>;
+
+  @InjectEntityModel(AiUsageDailyEntity)
+  usageDailyEntity: Repository<AiUsageDailyEntity>;
 
   @Inject()
   ctx: any;
@@ -241,6 +245,63 @@ export class AiUsageService extends BaseService {
       }
     }
     return undefined;
+  }
+
+  /**
+   * 日汇总：把 ai_usage_log 某一天的数据聚合进 ai_usage_daily（幂等，可重跑）
+   * 维度：teamId + memberId + modelName + channelId；先删当天旧数据再批量插入
+   * @param date YYYY-MM-DD，默认昨天
+   */
+  async rollupDaily(date?: string): Promise<{ date: string; rows: number }> {
+    const day =
+      date && /^\d{4}-\d{2}-\d{2}$/.test(date)
+        ? date
+        : moment()
+            .subtract(1, 'day')
+            .format('YYYY-MM-DD');
+
+    const rows = await this.usageLogEntity
+      .createQueryBuilder('log')
+      .select('log.teamId', 'teamId')
+      .addSelect('log.memberId', 'memberId')
+      .addSelect('log.modelName', 'modelName')
+      .addSelect('log.channelId', 'channelId')
+      .addSelect('COUNT(1)', 'requests')
+      .addSelect('COALESCE(SUM(log.promptTokens),0)', 'promptTokens')
+      .addSelect('COALESCE(SUM(log.completionTokens),0)', 'completionTokens')
+      .addSelect('COALESCE(SUM(log.totalTokens),0)', 'totalTokens')
+      .where('log.createTime LIKE :day', { day: `${day}%` })
+      .groupBy('log.teamId')
+      .addGroupBy('log.memberId')
+      .addGroupBy('log.modelName')
+      .addGroupBy('log.channelId')
+      .getRawMany();
+
+    await this.usageDailyEntity.delete({ date: day });
+
+    if (rows.length) {
+      await this.usageDailyEntity.insert(
+        rows.map(r => ({
+          date: day,
+          teamId: r.teamId === null || r.teamId === undefined ? null : Number(r.teamId),
+          memberId:
+            r.memberId === null || r.memberId === undefined
+              ? null
+              : Number(r.memberId),
+          modelName: r.modelName || null,
+          channelId:
+            r.channelId === null || r.channelId === undefined
+              ? null
+              : Number(r.channelId),
+          requests: Number(r.requests) || 0,
+          promptTokens: Number(r.promptTokens) || 0,
+          completionTokens: Number(r.completionTokens) || 0,
+          totalTokens: Number(r.totalTokens) || 0,
+        }))
+      );
+    }
+
+    return { date: day, rows: rows.length };
   }
 
   private notEmpty(v: any): boolean {

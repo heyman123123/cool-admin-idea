@@ -1,5 +1,8 @@
 import { Provide } from '@midwayjs/core';
 import { BaseService, CoolCommException } from '@cool-midway/core';
+import { InjectEntityModel } from '@midwayjs/typeorm';
+import { In, Repository } from 'typeorm';
+import { CmsArticleEntity } from '../entity/article';
 
 /** 内容模型支持的字段类型 */
 export const CMS_FIELD_TYPES = [
@@ -21,6 +24,9 @@ export const CMS_FIELD_TYPES = [
  */
 @Provide()
 export class CmsModelService extends BaseService {
+  @InjectEntityModel(CmsArticleEntity)
+  articleEntity: Repository<CmsArticleEntity>;
+
   /**
    * 校验扩展字段定义
    */
@@ -57,5 +63,26 @@ export class CmsModelService extends BaseService {
   async update(param: any): Promise<void> {
     this.validateFields(param);
     return super.update(param);
+  }
+
+  /**
+   * 删除模型：存在引用该模型的文章时拒绝删除，避免 article.modelId 悬空
+   */
+  async delete(ids: any): Promise<void> {
+    const list = (Array.isArray(ids) ? ids : [ids])
+      .map(v => Number(v))
+      .filter(v => !isNaN(v));
+    if (!list.length) {
+      return;
+    }
+    const used = await this.articleEntity.count({
+      where: { modelId: In(list) },
+    });
+    if (used > 0) {
+      throw new CoolCommException(
+        `该内容模型下还有 ${used} 篇文章，请先迁移或删除文章后再删除模型`
+      );
+    }
+    return super.delete(list);
   }
 }
