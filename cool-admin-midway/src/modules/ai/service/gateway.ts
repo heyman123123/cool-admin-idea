@@ -69,6 +69,21 @@ interface UsageRecordOptions {
 }
 
 /**
+ * 本机/内网地址判定：仅这类来源才允许信任 X-Forwarded-For。
+ * 防止客户端伪造 XFF 绕过 IP 白名单。
+ */
+function isPrivateAddress(ip: string): boolean {
+  const s = String(ip || '').replace(/^::ffff:/, '');
+  if (!s) return false;
+  if (s === '::1' || s === 'localhost') return true;
+  if (/^127\./.test(s)) return true;
+  if (/^10\./.test(s)) return true;
+  if (/^192\.168\./.test(s)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(s)) return true;
+  return false;
+}
+
+/**
  * AI 网关编排服务（T8 核心）
  *
  * 一条外部请求的流水线：鉴权(平台 Key) → 权限(模型/IP/配额) → 限流(RPM/RPD/并发)
@@ -193,6 +208,8 @@ export class AiGatewayService {
     const ak = await this.authenticate(ctx);
     // 列表接口只做 IP/配额级权限（模型名传空，跳过模型白名单）
     await this.keyService.checkPermission(ak, '', this.clientIp(ctx));
+    // 列表接口同样计入 RPM/RPD，避免被无限刷
+    await this.rateLimitService.check(ak, 0);
 
     const rows = await this.modelEntity.find({
       where: { status: 1, isPublic: 1 },
@@ -423,6 +440,10 @@ export class AiGatewayService {
         return res.data;
       } catch (e: any) {
         lastErr = e;
+        // 4xx（参数错、鉴权错等）是调用方侧问题，换渠道只会放大成本，直接透传
+        if (!this.isRetryable(e)) {
+          break;
+        }
         await this.safeReportFail(channel.id);
         exclude.push(Number(channel.id));
         attempt += 1;
@@ -514,7 +535,6 @@ export class AiGatewayService {
         // 流已正常结束（data: [DONE] 已写）
         return undefined;
       } catch (e: any) {
-        await this.safeReportFail(channel.id);
         if (e && e.data && e.data.afterFirstByte) {
           // 响应头已发、错误帧已写：不能换渠道，只记一次失败用量
           await this.safeRecord({
@@ -535,6 +555,10 @@ export class AiGatewayService {
           return undefined;
         }
         lastErr = e;
+        if (!this.isRetryable(e)) {
+          break;
+        }
+        await this.safeReportFail(channel.id);
         exclude.push(Number(channel.id));
         attempt += 1;
         if (!failover || attempt > maxRetry) {
@@ -607,19 +631,38 @@ export class AiGatewayService {
     return undefined;
   }
 
-  /** 客户端 IP（优先 X-Forwarded-For 首段） */
+  /**
+   * 客户端 IP
+   * 只有直连方是本机/内网（通常是 ingress、nginx）时才信任 X-Forwarded-For，
+   * 否则一律取 socket 地址，避免伪造头绕过 IP 白名单。
+   * 可用 AI_TRUSTED_PROXIES 显式列出可信代理（逗号分隔，支持 *）。
+   */
   private clientIp(ctx: any): string {
-    const xff = this.getHeader(ctx, 'x-forwarded-for');
-    if (xff) {
-      return String(xff).split(',')[0].trim();
-    }
-    if (!ctx) return '';
-    const ip =
-      ctx.ip ||
-      (ctx.request && ctx.request.ip) ||
-      (ctx.req && ctx.req.socket && ctx.req.socket.remoteAddress) ||
+    const remote =
+      (ctx && ctx.req && ctx.req.socket && ctx.req.socket.remoteAddress) ||
+      (ctx && ctx.ip) ||
+      (ctx && ctx.request && ctx.request.ip) ||
       '';
-    return String(ip || '');
+    const addr = String(remote || '').replace(/^::ffff:/, '');
+
+    const rawTrusted = process.env.AI_TRUSTED_PROXIES || '';
+    const trusted = rawTrusted
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    const trustedProxy =
+      trusted.length > 0
+        ? trusted.some(p => p === '*' || p === addr)
+        : isPrivateAddress(addr);
+
+    if (trustedProxy) {
+      const xff = this.getHeader(ctx, 'x-forwarded-for');
+      if (xff) {
+        const first = String(xff).split(',')[0].trim();
+        if (first) return first.replace(/^::ffff:/, '');
+      }
+    }
+    return addr;
   }
 
   /** 取请求里的模型名（chat/embeddings/image 用 body.model；audio 兼容表单字段） */
@@ -756,6 +799,15 @@ export class AiGatewayService {
   private failoverOf(route: any): boolean {
     if (!route) return true; // 无路由配置时默认允许兜底
     return Number(route.failover) === 1;
+  }
+
+  /**
+   * 是否值得换渠道重试：只对限流（429）与服务端/网络错误（5xx）兜底。
+   * 4xx 是调用方参数/权限问题，换渠道无意义且会放大上游成本。
+   */
+  private isRetryable(e: any): boolean {
+    const status = toOpenAIError(e).status;
+    return status === 429 || status >= 500;
   }
 
   private errMsg(e: any): string {
