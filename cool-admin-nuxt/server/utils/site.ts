@@ -49,8 +49,21 @@ function normalizeHost(host: string): string {
     .replace(/:\d+$/, '');
 }
 
-/** 站点解析优先级：域名映射 → ?site= → x-site-code → 站点 cookie → 404（不兜底默认站点）。 */
+/**
+ * 站点解析优先级：**绑定域名 → ?site= → x-site-code → 站点 cookie → 404**。
+ *
+ * 域名优先是安全要求：生产环境不允许用 query 覆盖域名绑定，否则任意人可通过
+ * `?site=xxx` 串站并污染缓存/SEO。`?site=` 仅作为本地开发与预览兜底。
+ */
 export function resolveSiteCode(event: any): string | null {
+  const host = getHeader(event, 'host') || '';
+  const map = domainMap(event);
+  const candidates = [String(host).toLowerCase(), normalizeHost(host)];
+  for (const item of candidates) {
+    const code = map[item];
+    if (code && CODE_RE.test(code)) return code;
+  }
+
   const query = getQuery(event);
   if (query.site && CODE_RE.test(String(query.site))) {
     return String(query.site);
@@ -62,13 +75,6 @@ export function resolveSiteCode(event: any): string | null {
   const cookieCode = getCookie(event, SITE_COOKIE);
   if (cookieCode && CODE_RE.test(cookieCode)) {
     return cookieCode;
-  }
-  const host = getHeader(event, 'host') || '';
-  const map = domainMap(event);
-  const candidates = [String(host).toLowerCase(), normalizeHost(host)];
-  for (const item of candidates) {
-    const code = map[item];
-    if (code && CODE_RE.test(code)) return code;
   }
   return null;
 }
@@ -130,6 +136,8 @@ export function resolveLang(event: any, site: SiteInfo): string {
   } else if (cookieLang && langs.includes(cookieLang)) {
     lang = cookieLang;
   }
+  // 供 SSR 期间的其他 composable/中间件读取，避免重复解析
+  event.context.__lang = lang;
   return lang;
 }
 
