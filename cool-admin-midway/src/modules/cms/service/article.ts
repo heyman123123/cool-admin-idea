@@ -41,6 +41,9 @@ const TRANSITIONS: Record<
   backToDraft: { from: [1, 4], to: 0, label: '退回草稿' },
 };
 
+/** slug 合法字符 */
+const SLUG_RE = /^[a-z0-9-]{1,120}$/;
+
 /**
  * CMS 文章服务（主表结构 + 多语言翻译 + 状态机 + 分发 + 版本）
  */
@@ -108,6 +111,9 @@ export class CmsArticleService extends BaseService {
       articleId = Number(saved.id);
     }
 
+    // 先校验 slug：同站点 + 同语言下不允许重复，否则详情路由会随机命中
+    await this.assertLangSlugs(siteId, articleId, langs);
+
     await upsertLangs(
       this.articleLangEntity,
       { articleId },
@@ -118,7 +124,7 @@ export class CmsArticleService extends BaseService {
         lang,
         title: v.title,
         subtitle: v.subtitle,
-        slug: v.slug,
+        slug: v.slug ? String(v.slug).trim().toLowerCase() : v.slug,
         summary: v.summary,
         content:
           v.contentFormat === 'HTML' || !v.contentFormat
@@ -132,6 +138,37 @@ export class CmsArticleService extends BaseService {
     );
     await this.cacheService.bump(siteId);
     return articleId;
+  }
+
+  /**
+   * 校验各语言 slug 的格式与唯一性（同站点 + 同语言）
+   */
+  private async assertLangSlugs(
+    siteId: number,
+    articleId: number,
+    langs: Record<string, any> | null
+  ): Promise<void> {
+    if (!langs || typeof langs !== 'object') {
+      return;
+    }
+    for (const lang of Object.keys(langs)) {
+      const raw = langs[lang] && langs[lang].slug;
+      if (!raw) continue;
+      const slug = String(raw).trim().toLowerCase();
+      if (!SLUG_RE.test(slug)) {
+        throw new CoolCommException(
+          `语言 ${lang} 的 URL 别名「${slug}」不合法，仅支持小写字母、数字与短横线（≤120 字符）`
+        );
+      }
+      const exist = await this.articleLangEntity.findOne({
+        where: { siteId, lang, slug },
+      });
+      if (exist && Number(exist.articleId) !== Number(articleId)) {
+        throw new CoolCommException(
+          `语言 ${lang} 的 URL 别名「${slug}」已被文章 #${exist.articleId} 占用`
+        );
+      }
+    }
   }
 
   /**
@@ -454,12 +491,15 @@ export class CmsArticleService extends BaseService {
   }
 
   /**
-   * 删除文章：主表软删除 + 翻译/分发硬删除
+   * 删除文章：主表软删除 + 翻译/分发/版本清理
    */
   async delete(ids: any): Promise<void> {
     const list = Array.isArray(ids) ? ids : [ids];
     await super.delete(list);
     await this.articleLangEntity.delete({ articleId: In(list as number[]) });
     await this.articleSiteEntity.delete({ articleId: In(list as number[]) });
+    await this.articleVersionEntity.delete({
+      articleId: In(list as number[]),
+    });
   }
 }
