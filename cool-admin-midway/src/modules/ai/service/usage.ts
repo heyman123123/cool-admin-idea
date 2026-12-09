@@ -6,11 +6,22 @@ import * as moment from 'moment';
 import { AiUsageLogEntity } from '../entity/usage_log';
 import { AiTeamEntity } from '../entity/team';
 import { AiMemberEntity } from '../entity/member';
+import { AiModelEntity } from '../entity/model';
 import {
   DataScope,
   getScope as resolveDataScope,
   applyScope,
 } from './data-scope';
+
+/** 模型价格缓存项 */
+interface PriceCacheItem {
+  priceIn: number;
+  priceOut: number;
+  expireAt: number;
+}
+
+/** 价格缓存 TTL：60s，改价最多 1 分钟生效，避免热路径每次查库 */
+const PRICE_TTL_MS = 60 * 1000;
 
 /**
  * AI 用量服务
@@ -27,8 +38,14 @@ export class AiUsageService extends BaseService {
   @InjectEntityModel(AiMemberEntity)
   memberEntity: Repository<AiMemberEntity>;
 
+  @InjectEntityModel(AiModelEntity)
+  modelEntity: Repository<AiModelEntity>;
+
   @Inject()
   ctx: any;
+
+  /** 模型单价缓存（进程内） */
+  private priceCache: Map<string, PriceCacheItem> = new Map();
 
   /**
    * 幂等写一条用量记录
@@ -52,6 +69,11 @@ export class AiUsageService extends BaseService {
         promptTokens + completionTokens
       )
     );
+    // 只有成功的调用才产生成本（失败请求上游通常不计费）
+    const cost =
+      this.firstDefined(data.status, 1) && totalTokens > 0
+        ? await this.calcCost(data.modelName, promptTokens, completionTokens)
+        : 0;
     const now = moment().format('YYYY-MM-DD HH:mm:ss');
     const entity = this.usageLogEntity.create({
       requestId: data.requestId,
@@ -63,6 +85,7 @@ export class AiUsageService extends BaseService {
       promptTokens,
       completionTokens,
       totalTokens,
+      cost: cost.toFixed(6),
       extraUsage: this.stringifyExtra(data.extraUsage),
       duration: this.toNum(data.duration),
       firstTokenMs: this.nullableNum(data.firstTokenMs),
@@ -84,6 +107,54 @@ export class AiUsageService extends BaseService {
         return;
       }
       throw e;
+    }
+  }
+
+  /**
+   * 计算单次调用成本（USD）
+   * 公式：prompt/1000 * priceIn + completion/1000 * priceOut，四舍五入到 6 位小数。
+   * 价格取不到（模型已删/未配价）时返回 0，不阻断记账。
+   */
+  async calcCost(
+    modelName: string,
+    promptTokens: number,
+    completionTokens: number
+  ): Promise<number> {
+    if (!modelName) {
+      return 0;
+    }
+    const price = await this.getPrice(modelName);
+    if (!price) {
+      return 0;
+    }
+    const cost =
+      (Number(promptTokens) || 0) / 1000 * price.priceIn +
+      (Number(completionTokens) || 0) / 1000 * price.priceOut;
+    return Math.round(cost * 1e6) / 1e6;
+  }
+
+  /** 读模型单价（带 60s 进程内缓存，异常降级为未配置） */
+  private async getPrice(modelName: string): Promise<PriceCacheItem | null> {
+    const key = String(modelName);
+    const now = Date.now();
+    const hit = this.priceCache.get(key);
+    if (hit && hit.expireAt > now) {
+      return hit;
+    }
+    try {
+      const m = await this.modelEntity.findOne({ where: { name: key } });
+      if (!m) {
+        return null;
+      }
+      const item: PriceCacheItem = {
+        priceIn: this.toNum(m.priceIn),
+        priceOut: this.toNum(m.priceOut),
+        expireAt: now + PRICE_TTL_MS,
+      };
+      this.priceCache.set(key, item);
+      return item;
+    } catch {
+      return null;
     }
   }
 
