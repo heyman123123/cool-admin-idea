@@ -253,7 +253,8 @@ export class CmsOpenService extends BaseService {
    * 在指定站点下按 slug 定位文章
    * - 源站：article.siteId === site.id
    * - 分发站：cms_article_site 有记录且已发布
-   * - 当前语言找不到时，回退默认语言再找一次
+   * - 严格按请求语言匹配，不做默认语言回退：
+   *   在 /en 下访问只有中文翻译的文章应 404，避免同一 slug 多语言 200 的重复内容
    */
   private async resolveArticleIdBySlug(
     site: any,
@@ -261,7 +262,7 @@ export class CmsOpenService extends BaseService {
     slug: string,
     now: Date
   ): Promise<number | null> {
-    const tryLangs = lang === site.defaultLang ? [lang] : [lang, site.defaultLang];
+    const tryLangs = [lang];
     for (const tryLang of tryLangs) {
       const rows = await this.articleLangEntity.find({
         where: { lang: tryLang, slug },

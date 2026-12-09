@@ -126,6 +126,109 @@ export class AiReportService extends BaseService {
   }
 
   /**
+   * 日汇总报表：读 ai_usage_daily（数据由 rollupDaily 每日 00:10 汇总）
+   * 用于大时间区间加速查询；avgDuration 该表不存，恒为 0
+   * @param query { from, to, dimension(team/member/model/channel) }
+   */
+  async daily(query: any): Promise<{ trend: any[]; rows: any[]; total: any }> {
+    const q = query || {};
+    const allow = ['team', 'member', 'model', 'channel'];
+    const dimension = allow.includes(q.dimension) ? q.dimension : 'team';
+    const dim = DIMS[dimension];
+
+    let where = '';
+    const params: any[] = [];
+    const from = this.normFrom(q.from);
+    const to = this.normTo(q.to);
+    if (from) {
+      where += ' AND d.date >= ?';
+      params.push(String(from).slice(0, 10));
+    }
+    if (to) {
+      where += ' AND d.date <= ?';
+      params.push(String(to).slice(0, 10));
+    }
+    for (const f of ['teamId', 'memberId', 'channelId']) {
+      if (this.notEmpty(q[f])) {
+        where += ` AND d.${f} = ?`;
+        params.push(q[f]);
+      }
+    }
+    if (q.modelName) {
+      where += ' AND d.modelName = ?';
+      params.push(q.modelName);
+    }
+    const scope = await this.scopeSql();
+    where += scope.sql.replace(/a\./g, 'd.');
+    params.push(...scope.params);
+
+    const join = dim.join.replace(/a\./g, 'd.');
+    const keyExpr = dim.keyExpr.replace(/a\./g, 'd.');
+    const nameExpr = dim.nameExpr.replace(/a\./g, 'd.');
+
+    const rowsRaw = await this.nativeQuery(
+      `SELECT ${keyExpr} AS dimensionValue,
+        ${nameExpr} AS dimensionName,
+        COALESCE(SUM(d.requests), 0) AS requests,
+        COALESCE(SUM(d.promptTokens), 0) AS promptTokens,
+        COALESCE(SUM(d.completionTokens), 0) AS completionTokens,
+        COALESCE(SUM(d.totalTokens), 0) AS totalTokens
+      FROM ai_usage_daily d
+      ${join}
+      WHERE 1 = 1 ${where}
+      GROUP BY ${keyExpr}, ${nameExpr}
+      ORDER BY totalTokens DESC`,
+      params
+    );
+
+    const totalRaw = await this.nativeQuery(
+      `SELECT COALESCE(SUM(d.requests), 0) AS requests,
+        COALESCE(SUM(d.promptTokens), 0) AS promptTokens,
+        COALESCE(SUM(d.completionTokens), 0) AS completionTokens,
+        COALESCE(SUM(d.totalTokens), 0) AS totalTokens
+      FROM ai_usage_daily d
+      WHERE 1 = 1 ${where}`,
+      params
+    );
+
+    const trendRaw = await this.nativeQuery(
+      `SELECT d.date AS date,
+        COALESCE(SUM(d.requests), 0) AS requests,
+        COALESCE(SUM(d.totalTokens), 0) AS totalTokens
+      FROM ai_usage_daily d
+      WHERE 1 = 1 ${where}
+      GROUP BY d.date
+      ORDER BY d.date ASC`,
+      params
+    );
+
+    const rows = (rowsRaw || []).map((r: any) => ({
+      dimension: dimension,
+      dimensionValue: r.dimensionValue,
+      dimensionName: r.dimensionName,
+      requests: this.toNum(r.requests),
+      promptTokens: this.toNum(r.promptTokens),
+      completionTokens: this.toNum(r.completionTokens),
+      totalTokens: this.toNum(r.totalTokens),
+      avgDuration: 0,
+    }));
+    const trend = (trendRaw || []).map((r: any) => ({
+      date: r.date,
+      requests: this.toNum(r.requests),
+      totalTokens: this.toNum(r.totalTokens),
+    }));
+    const t = totalRaw && totalRaw[0] ? totalRaw[0] : {};
+    const total = {
+      requests: this.toNum(t.requests),
+      promptTokens: this.toNum(t.promptTokens),
+      completionTokens: this.toNum(t.completionTokens),
+      totalTokens: this.toNum(t.totalTokens),
+      avgDuration: 0,
+    };
+    return { trend, rows, total };
+  }
+
+  /**
    * 概览大盘聚合
    * @param range today / 7d / month
    */

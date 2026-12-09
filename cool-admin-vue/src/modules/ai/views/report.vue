@@ -19,6 +19,10 @@
 					<el-select v-model="dimension" style="width: 150px" @change="reload">
 						<el-option v-for="d in dimensionOptions" :key="d.value" :label="d.label" :value="d.value" />
 					</el-select>
+					<el-select v-model="source" style="width: 150px" @change="reload">
+						<el-option label="明细（实时）" value="log" />
+						<el-option label="日汇总（加速）" value="daily" />
+					</el-select>
 					<el-button :loading="loading" @click="reload">刷新</el-button>
 					<el-button type="primary" :disabled="!rows.length" @click="onExport">导出 Excel</el-button>
 				</div>
@@ -42,7 +46,9 @@
 			<el-card shadow="never" class="block">
 				<div class="block-title">
 					汇总明细
-					<span class="sub">合计与分组求和一致</span>
+					<span class="sub">
+						{{ source === 'daily' ? '数据来自 ai_usage_daily（每日汇总，不含当天未结算部分）' : '合计与分组求和一致' }}
+					</span>
 				</div>
 				<el-table
 					v-loading="loading"
@@ -83,7 +89,7 @@ defineOptions({
 	name: 'ai-report'
 });
 
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { ElMessage } from 'element-plus';
 import { use } from 'echarts/core';
@@ -97,6 +103,8 @@ import { formatNumber } from '../index';
 import AiQuotaBar from '../components/quota-bar.vue';
 
 use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer]);
+
+const source = ref<'log' | 'daily'>('log');
 
 const dimensionOptions = [
 	{ label: '按团队', value: 'team' },
@@ -113,6 +121,12 @@ const range = ref<[string, string]>([
 const dimension = ref('team');
 
 const { loading, error, data, load } = useUsage();
+
+watch(source, val => {
+	if (val === 'daily' && dimension.value === 'apikey') {
+		dimension.value = 'team';
+	}
+});
 
 function toNum(v: any) {
 	const n = Number(v);
@@ -185,9 +199,13 @@ async function reload() {
 	const [from, to] = range.value || ['', ''];
 	try {
 		await load({
-			url: '/admin/ai/report/usage',
+			url: source.value === 'daily' ? '/admin/ai/report/daily' : '/admin/ai/report/usage',
 			method: 'get',
-			params: { from, to, dimension: dimension.value }
+			params: {
+				from,
+				to,
+				dimension: source.value === 'daily' && dimension.value === 'apikey' ? 'team' : dimension.value
+			}
 		});
 	} catch {
 		// error 已由 hook 记录
@@ -199,7 +217,7 @@ function onExport() {
 	export_json_to_excel({
 		header: ['分组', '调用次数', 'Prompt Tokens', 'Completion Tokens', '总 Tokens', '占比'],
 		data: rows.value.map(r => [r.name, r.requests, r.prompt, r.completion, r.total, sharePercent(r) + '%']),
-		filename: `ai-usage-${dimension.value}-${range.value[0]}_${range.value[1]}`,
+		filename: `ai-usage-${dimension.value}-${source.value}-${range.value[0]}_${range.value[1]}`,
 		autoWidth: true
 	});
 	ElMessage.success('已导出');

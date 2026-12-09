@@ -5,7 +5,7 @@
 			<cl-add-btn />
 			<cl-multi-delete-btn />
 			<cl-flex1 />
-			<cl-search-key placeholder="搜索模型名称 / 编码" />
+			<cl-search-key :placeholder="$t('搜索模型名称 / 编码')" />
 		</cl-row>
 
 		<cl-row>
@@ -27,6 +27,7 @@ defineOptions({ name: 'cms-model' });
 import { ElMessage } from 'element-plus';
 import { useCrud, useTable, useUpsert } from '@cool-vue/crud';
 import { useCool } from '/@/cool';
+import { t } from '/@/plugins/i18n';
 import fieldEditor from '../components/field-editor.vue';
 import { CMS_FIELD_OPTION_TYPES, CMS_FIELD_TYPE_OPTIONS } from '../constants';
 
@@ -44,14 +45,26 @@ function validateFieldRows(list: any[]): string {
 		const row = list[i] || {};
 		const key = String(row.key ?? '').trim();
 		const label = String(row.label ?? '').trim();
-		if (!key) return `第 ${i + 1} 个字段未填写 key`;
-		if (!label) return `第 ${i + 1} 个字段（${key}）未填写名称`;
+		if (!key) return t('第 {n} 个字段未填写 key', { n: String(i + 1) });
+		if (!label)
+			return t('第 {n} 个字段（{key}）未填写名称', {
+				n: String(i + 1),
+				key
+			});
 		if (seen[key] !== undefined) {
-			return `字段 key「${key}」重复（第 ${seen[key] + 1} 行与第 ${i + 1} 行）`;
+			return t('字段 key「{key}」重复（第 {a} 行与第 {b} 行）', {
+				key,
+				a: String(seen[key] + 1),
+				b: String(i + 1)
+			});
 		}
 		seen[key] = i;
 		if (!row.type || !validTypes.includes(row.type)) {
-			return `第 ${i + 1} 个字段（${key}）类型不合法：${row.type || '空'}`;
+			return t('第 {n} 个字段（{key}）类型不合法：{type}', {
+				n: String(i + 1),
+				key,
+				type: row.type || t('空')
+			});
 		}
 	}
 	return '';
@@ -76,24 +89,24 @@ function normalizeFields(list: any[]): any[] {
 }
 
 const statusOptions = [
-	{ label: '禁用', value: 0 },
-	{ label: '启用', value: 1 }
+	{ label: t('禁用'), value: 0 },
+	{ label: t('启用'), value: 1 }
 ];
 
 const Table = useTable({
 	columns: [
 		{ type: 'selection' },
-		{ label: '模型名称', prop: 'name', minWidth: 160 },
-		{ label: '模型编码', prop: 'code', minWidth: 140 },
-		{ label: '表名', prop: 'tableName', minWidth: 140 },
+		{ label: t('模型名称'), prop: 'name', minWidth: 160 },
+		{ label: t('模型编码'), prop: 'code', minWidth: 140 },
+		{ label: t('表名'), prop: 'tableName', minWidth: 140 },
 		{
-			label: '状态',
+			label: t('状态'),
 			prop: 'status',
 			dict: statusOptions,
 			width: 100
 		},
-		{ label: '排序', prop: 'orderNum', width: 90, sortable: 'desc' },
-		{ label: '创建时间', prop: 'createTime', minWidth: 170 },
+		{ label: t('排序'), prop: 'orderNum', width: 90, sortable: 'desc' },
+		{ label: t('创建时间'), prop: 'createTime', minWidth: 170 },
 		{ type: 'op', width: 160, buttons: ['edit', 'delete'] }
 	]
 });
@@ -102,36 +115,39 @@ const Upsert = useUpsert({
 	dialog: { width: '680px' },
 	items: [
 		{
-			label: '模型名称',
+			label: t('模型名称'),
 			prop: 'name',
 			required: true,
 			component: { name: 'el-input' }
 		},
 		{
-			label: '模型编码',
+			label: t('模型编码'),
 			prop: 'code',
 			required: true,
 			component: { name: 'el-input' }
 		},
 		{
-			label: '表名',
+			label: t('表名'),
 			prop: 'tableName',
-			component: { name: 'el-input', props: { placeholder: '可选，如 cms_ext_news' } }
+			component: {
+				name: 'el-input',
+				props: { placeholder: t('可选，如 cms_ext_news') }
+			}
 		},
 		{
-			label: '状态',
+			label: t('状态'),
 			prop: 'status',
 			value: 1,
 			component: { name: 'cl-select', props: { options: statusOptions } }
 		},
 		{
-			label: '排序',
+			label: t('排序'),
 			prop: 'orderNum',
 			value: 1,
 			component: { name: 'el-input-number', props: { min: 1 } }
 		},
 		{
-			label: '字段定义',
+			label: t('字段定义'),
 			prop: 'fields',
 			// 通过 useUpsert 的 vm 机制全局注册 cms-field-editor，
 			// 渲染时自动绑定 modelValue/onUpdate:modelValue，form.fields 实时为数组
@@ -153,7 +169,7 @@ const Upsert = useUpsert({
 				try {
 					payload.fields = JSON.parse(text);
 				} catch (e) {
-					ElMessage.error('字段定义不是合法的 JSON 数组，请修正后再保存');
+					ElMessage.error(t('字段定义不是合法的 JSON 数组，请修正后再保存'));
 					return;
 				}
 			}
@@ -163,7 +179,7 @@ const Upsert = useUpsert({
 			payload.fields = [];
 		}
 		if (!Array.isArray(payload.fields)) {
-			ElMessage.error('字段定义必须是数组');
+			ElMessage.error(t('字段定义必须是数组'));
 			return;
 		}
 

@@ -36,4 +36,17 @@ export class AdminAiReportController extends BaseController {
   async rollup(@Body() body: any) {
     return this.ok(await this.aiUsageService.rollupDaily(body && body.date));
   }
+
+  /**
+   * 日汇总报表（读 ai_usage_daily，适合大时间区间）
+   */
+  @Get('/daily', { summary: '日汇总报表' })
+  async dailyGet(@Query() query: any) {
+    return this.ok(await this.aiReportService.daily(query));
+  }
+
+  @Post('/daily', { summary: '日汇总报表' })
+  async daily(@Body() query: any) {
+    return this.ok(await this.aiReportService.daily(query));
+  }
 }

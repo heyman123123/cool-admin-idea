@@ -5,7 +5,7 @@
 				<el-select
 					v-model="query.siteId"
 					clearable
-					placeholder="目标站点"
+					:placeholder="$t('目标站点')"
 					style="width: 180px"
 					@change="reload"
 				>
@@ -14,7 +14,7 @@
 				<el-select
 					v-model="query.status"
 					clearable
-					placeholder="分发状态"
+					:placeholder="$t('分发状态')"
 					style="width: 160px"
 					@change="reload"
 				>
@@ -27,53 +27,53 @@
 				</el-select>
 				<el-input
 					v-model="query.keyword"
-					placeholder="搜索文章标题 / slug"
+					:placeholder="$t('搜索文章标题 / slug')"
 					clearable
 					style="width: 240px"
 					@keyup.enter="reload"
 					@clear="reload"
 				/>
-				<el-button type="primary" @click="reload">查询</el-button>
-				<el-button @click="reset">重置</el-button>
+				<el-button type="primary" @click="reload">{{ $t('查询') }}</el-button>
+				<el-button @click="reset">{{ $t('重置') }}</el-button>
 				<cl-flex1 />
-				<span class="hint">共 {{ total }} 条分发记录</span>
+				<span class="hint">{{ $t('共 {n} 条分发记录', { n: String(total) }) }}</span>
 			</div>
 
 			<el-table v-loading="loading" :data="list" border>
-				<el-table-column prop="title" label="文章标题" min-width="220">
+				<el-table-column prop="title" :label="$t('文章标题')" min-width="220">
 					<template #default="{ row }">
-						<span>{{ row.title || '（无标题）' }}</span>
+						<span>{{ row.title || $t('（无标题）') }}</span>
 						<span v-if="row.slug" class="slug">/{{ row.slug }}</span>
 					</template>
 				</el-table-column>
-				<el-table-column prop="sourceSiteName" label="来源站点" width="140">
+				<el-table-column prop="sourceSiteName" :label="$t('来源站点')" width="140">
 					<template #default="{ row }">
 						{{ row.sourceSiteName || `#${row.sourceSiteId ?? '-'}` }}
 					</template>
 				</el-table-column>
-				<el-table-column prop="siteName" label="目标站点" width="140">
+				<el-table-column prop="siteName" :label="$t('目标站点')" width="140">
 					<template #default="{ row }">
 						{{ row.siteName || `#${row.siteId}` }}
 					</template>
 				</el-table-column>
-				<el-table-column prop="channelId" label="目标栏目" width="110">
+				<el-table-column prop="channelId" :label="$t('目标栏目')" width="110">
 					<template #default="{ row }">
 						{{ row.channelId ? `#${row.channelId}` : '—' }}
 					</template>
 				</el-table-column>
-				<el-table-column label="分发状态" width="120">
+				<el-table-column :label="$t('分发状态')" width="120">
 					<template #default="{ row }">
 						<el-tag :type="statusTag(row.status)" size="small">
 							{{ statusMap[row.status] || row.status }}
 						</el-tag>
 					</template>
 				</el-table-column>
-				<el-table-column label="文章状态" width="110">
+				<el-table-column :label="$t('文章状态')" width="110">
 					<template #default="{ row }">
 						{{ articleStatusMap[row.articleStatus] || row.articleStatus }}
 					</template>
 				</el-table-column>
-				<el-table-column prop="publishedAt" label="分发发布时间" width="170">
+				<el-table-column prop="publishedAt" :label="$t('分发发布时间')" width="170">
 					<template #default="{ row }">
 						{{ row.publishedAt || '—' }}
 					</template>
@@ -99,13 +99,14 @@
 <script lang="ts" setup>
 defineOptions({ name: 'cms-distribution' });
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { t } from '/@/plugins/i18n';
 import { useCool } from '/@/cool';
 
 const { service } = useCool();
 const api = (service as any).cms.distribution;
 
-const statusMap: Record<number, string> = {
+const STATUS_KEYS: Record<number, string> = {
 	0: '草稿',
 	1: '待审核',
 	2: '已发布',
@@ -115,15 +116,16 @@ const statusMap: Record<number, string> = {
 	6: '定时待下线'
 };
 
-const articleStatusMap: Record<number, string> = {
-	0: '草稿',
-	1: '待审核',
-	2: '已发布',
-	3: '已下线',
-	4: '已驳回',
-	5: '定时待发布',
-	6: '定时待下线'
-};
+/** 用 computed 保证切换语言后表格里的状态文案跟着变 */
+const statusMap = computed<Record<number, string>>(() => {
+	const out: Record<number, string> = {};
+	for (const k of Object.keys(STATUS_KEYS)) {
+		out[Number(k)] = t(STATUS_KEYS[Number(k)]);
+	}
+	return out;
+});
+
+const articleStatusMap = statusMap;
 
 const loading = ref(false);
 const list = ref<any[]>([]);

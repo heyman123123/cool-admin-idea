@@ -23,7 +23,7 @@
 				<el-select
 					v-model="query.siteId"
 					clearable
-					placeholder="站点"
+					:placeholder="$t('站点')"
 					style="width: 160px"
 					@change="reload"
 				>
@@ -31,13 +31,13 @@
 				</el-select>
 				<el-input
 					v-model="query.keyWord"
-					placeholder="搜索标题 / 摘要"
+					:placeholder="$t('搜索标题 / 摘要')"
 					clearable
 					style="width: 240px"
 					@keyup.enter="reload"
 					@clear="reload"
 				/>
-				<el-button type="primary" @click="reload">查询</el-button>
+				<el-button type="primary" @click="reload">{{ $t('查询') }}</el-button>
 				<cl-flex1 />
 				<template v-if="activeStatus === REVIEW_STATUS.PENDING">
 					<el-button
@@ -45,14 +45,14 @@
 						:disabled="!selection.length"
 						@click="batch('approve')"
 					>
-						批量通过{{ selection.length ? `（${selection.length}）` : '' }}
+						{{ $t('批量通过') }}{{ selection.length ? `（${selection.length}）` : '' }}
 					</el-button>
 					<el-button
 						type="danger"
 						:disabled="!selection.length"
 						@click="openReject()"
 					>
-						批量驳回{{ selection.length ? `（${selection.length}）` : '' }}
+						{{ $t('批量驳回') }}{{ selection.length ? `（${selection.length}）` : '' }}
 					</el-button>
 				</template>
 			</div>
@@ -64,32 +64,32 @@
 				@selection-change="onSelectionChange"
 			>
 				<el-table-column type="selection" width="52" :selectable="canReview" />
-				<el-table-column prop="title" label="标题" min-width="220">
+				<el-table-column prop="title" :label="$t('标题')" min-width="220">
 					<template #default="{ row }">
 						<el-link type="primary" :underline="false" @click="openHistory(row)">
-							{{ row.title || '（无标题）' }}
+							{{ row.title || $t('（无标题）') }}
 						</el-link>
 					</template>
 				</el-table-column>
-				<el-table-column prop="channelName" label="栏目" width="140">
+				<el-table-column prop="channelName" :label="$t('栏目')" width="140">
 					<template #default="{ row }">
 						{{ row.channelName || (row.channelId ? `#${row.channelId}` : '—') }}
 					</template>
 				</el-table-column>
-				<el-table-column label="状态" width="110">
+				<el-table-column :label="$t('状态')" width="110">
 					<template #default="{ row }">
 						<el-tag :type="statusTag(row.status)" size="small">
 							{{ statusMap[row.status] || row.status }}
 						</el-tag>
 					</template>
 				</el-table-column>
-				<el-table-column prop="reviewRemark" label="审核备注" min-width="180">
+				<el-table-column prop="reviewRemark" :label="$t('审核备注')" min-width="180">
 					<template #default="{ row }">
 						{{ row.reviewRemark || '—' }}
 					</template>
 				</el-table-column>
-				<el-table-column prop="updateTime" label="最近更新" width="170" />
-				<el-table-column label="操作" width="180" fixed="right">
+				<el-table-column prop="updateTime" :label="$t('最近更新')" width="170" />
+				<el-table-column :label="$t('操作')" width="180" fixed="right">
 					<template #default="{ row }">
 						<template v-if="row.status === REVIEW_STATUS.PENDING">
 							<el-button link type="success" @click="batch('approve', [row.id])">
@@ -117,9 +117,9 @@
 			</div>
 		</el-card>
 
-		<el-drawer v-model="historyVisible" title="审核历史" size="420px">
+		<el-drawer v-model="historyVisible" :title="$t('审核历史')" size="420px">
 			<div v-loading="historyLoading">
-				<el-empty v-if="!history.length" description="暂无审核记录" />
+				<el-empty v-if="!history.length" :description="$t('暂无审核记录')" />
 				<el-timeline v-else>
 					<el-timeline-item
 						v-for="h in history"
@@ -134,9 +134,9 @@
 			</div>
 		</el-drawer>
 
-		<el-dialog v-model="rejectVisible" title="驳回审核" width="480px">
+		<el-dialog v-model="rejectVisible" :title="$t('驳回审核')" width="480px">
 			<el-form label-width="80px">
-				<el-form-item label="驳回原因" required>
+				<el-form-item :label="$t('驳回原因')" required>
 					<el-input
 						v-model="rejectRemark"
 						type="textarea"
@@ -148,7 +148,7 @@
 				</el-form-item>
 			</el-form>
 			<template #footer>
-				<el-button @click="rejectVisible = false">取消</el-button>
+				<el-button @click="rejectVisible = false">{{ $t('取消') }}</el-button>
 				<el-button type="danger" :disabled="!rejectRemark.trim()" @click="confirmReject">
 					确认驳回
 				</el-button>
@@ -160,7 +160,8 @@
 <script lang="ts" setup>
 defineOptions({ name: 'cms-review' });
 
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import { t } from '/@/plugins/i18n';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useCool } from '/@/cool';
 
@@ -175,7 +176,7 @@ const REVIEW_STATUS = {
 	REJECTED: 4
 };
 
-const statusMap: Record<number, string> = {
+const STATUS_KEYS: Record<number, string> = {
 	0: '草稿',
 	1: '待审核',
 	2: '已发布',
@@ -185,12 +186,20 @@ const statusMap: Record<number, string> = {
 	6: '定时待下线'
 };
 
-const tabs = [
-	{ label: '待审核', value: REVIEW_STATUS.PENDING },
-	{ label: '已驳回', value: REVIEW_STATUS.REJECTED },
-	{ label: '已发布', value: REVIEW_STATUS.PUBLISHED },
-	{ label: '已下线', value: REVIEW_STATUS.OFFLINE }
-];
+const statusMap = computed<Record<number, string>>(() => {
+	const out: Record<number, string> = {};
+	for (const k of Object.keys(STATUS_KEYS)) {
+		out[Number(k)] = t(STATUS_KEYS[Number(k)]);
+	}
+	return out;
+});
+
+const tabs = computed(() => [
+	{ label: t('待审核'), value: REVIEW_STATUS.PENDING },
+	{ label: t('已驳回'), value: REVIEW_STATUS.REJECTED },
+	{ label: t('已发布'), value: REVIEW_STATUS.PUBLISHED },
+	{ label: t('已下线'), value: REVIEW_STATUS.OFFLINE }
+]);
 
 const activeStatus = ref<number>(REVIEW_STATUS.PENDING);
 const loading = ref(false);
@@ -216,7 +225,7 @@ const historyVisible = ref(false);
 const historyLoading = ref(false);
 const history = ref<any[]>([]);
 
-const actionMap: Record<string, string> = {
+const ACTION_KEYS: Record<string, string> = {
 	save: '保存',
 	submit: '提交审核',
 	approve: '审核通过',
@@ -224,6 +233,14 @@ const actionMap: Record<string, string> = {
 	offline: '下线',
 	rollback: '回滚版本'
 };
+
+const actionMap = computed<Record<string, string>>(() => {
+	const out: Record<string, string> = {};
+	for (const k of Object.keys(ACTION_KEYS)) {
+		out[k] = t(ACTION_KEYS[k]);
+	}
+	return out;
+});
 
 const rejectVisible = ref(false);
 const rejectRemark = ref('');
@@ -282,12 +299,14 @@ async function submit(ids: number[], action: string, remark?: string) {
 	const failed = res?.failed || [];
 	if (failed.length) {
 		ElMessage.warning(
-			`成功 ${ok} 条，失败 ${failed.length} 条：${failed
-				.map((f: any) => `#${f.id} ${f.message}`)
-				.join('；')}`
+			t('成功 {ok} 条，失败 {n} 条：{detail}', {
+				ok: String(ok),
+				n: String(failed.length),
+				detail: failed.map((f: any) => `#${f.id} ${f.message}`).join('；')
+			})
 		);
 	} else {
-		ElMessage.success(`已处理 ${ok} 条`);
+		ElMessage.success(t('已处理 {n} 条', { n: String(ok) }));
 	}
 	selection.value = [];
 	await Promise.all([load(), loadStats()]);
@@ -298,11 +317,11 @@ async function batch(action: string, ids?: number[]) {
 	if (!targets.length) return;
 	if (action === 'approve') {
 		await ElMessageBox.confirm(
-			`确认通过所选 ${targets.length} 篇文章并立即发布？`,
-			'批量通过',
+			t('确认通过所选 {n} 篇文章并立即发布？', { n: String(targets.length) }),
+			t('批量通过'),
 			{ type: 'warning' }
 		);
-		await submit(targets, 'approve', '审核通过');
+		await submit(targets, 'approve', t('审核通过'));
 	}
 }
 
