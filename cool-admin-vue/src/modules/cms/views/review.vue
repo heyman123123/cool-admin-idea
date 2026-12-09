@@ -66,7 +66,9 @@
 				<el-table-column type="selection" width="52" :selectable="canReview" />
 				<el-table-column prop="title" label="标题" min-width="220">
 					<template #default="{ row }">
-						<span>{{ row.title || '（无标题）' }}</span>
+						<el-link type="primary" :underline="false" @click="openHistory(row)">
+							{{ row.title || '（无标题）' }}
+						</el-link>
 					</template>
 				</el-table-column>
 				<el-table-column prop="channelName" label="栏目" width="140">
@@ -114,6 +116,23 @@
 				/>
 			</div>
 		</el-card>
+
+		<el-drawer v-model="historyVisible" title="审核历史" size="420px">
+			<div v-loading="historyLoading">
+				<el-empty v-if="!history.length" description="暂无审核记录" />
+				<el-timeline v-else>
+					<el-timeline-item
+						v-for="h in history"
+						:key="h.id"
+						:timestamp="`v${h.version} · ${h.createTime}`"
+						:type="historyType(h.action)"
+					>
+						<div class="history-action">{{ actionMap[h.action] || h.action }}</div>
+						<div v-if="h.remark" class="history-remark">{{ h.remark }}</div>
+					</el-timeline-item>
+				</el-timeline>
+			</div>
+		</el-drawer>
 
 		<el-dialog v-model="rejectVisible" title="驳回审核" width="480px">
 			<el-form label-width="80px">
@@ -192,6 +211,19 @@ const query = reactive<{
 	page: 1,
 	size: 20
 });
+
+const historyVisible = ref(false);
+const historyLoading = ref(false);
+const history = ref<any[]>([]);
+
+const actionMap: Record<string, string> = {
+	save: '保存',
+	submit: '提交审核',
+	approve: '审核通过',
+	reject: '审核驳回',
+	offline: '下线',
+	rollback: '回滚版本'
+};
 
 const rejectVisible = ref(false);
 const rejectRemark = ref('');
@@ -274,6 +306,24 @@ async function batch(action: string, ids?: number[]) {
 	}
 }
 
+function historyType(action: string) {
+	if (action === 'approve') return 'success';
+	if (action === 'reject') return 'danger';
+	if (action === 'offline') return 'warning';
+	return 'primary';
+}
+
+async function openHistory(row: any) {
+	historyVisible.value = true;
+	historyLoading.value = true;
+	history.value = [];
+	try {
+		history.value = (await api.versions({ id: row.id })) || [];
+	} finally {
+		historyLoading.value = false;
+	}
+}
+
 function openReject(ids?: number[]) {
 	rejectTargets.value = ids || selection.value.map(row => row.id);
 	if (!rejectTargets.value.length) return;
@@ -322,6 +372,18 @@ onMounted(async () => {
 
 .muted {
 	color: var(--el-text-color-placeholder);
+}
+
+.history-action {
+	font-size: 14px;
+	color: var(--el-text-color-primary);
+}
+
+.history-remark {
+	margin-top: 4px;
+	font-size: 13px;
+	color: var(--el-text-color-regular);
+	white-space: pre-wrap;
 }
 
 .pager {
