@@ -2,6 +2,8 @@
 import type { NuxtError } from '#app';
 
 const props = defineProps<{ error: NuxtError }>();
+const { t } = useI18n();
+const localePath = useLocalePath();
 
 const status = computed(() => Number(props.error?.statusCode || 500));
 const rawMessage = computed(() => String(props.error?.statusMessage || ''));
@@ -30,27 +32,28 @@ onBeforeUnmount(() => {
 const content = computed(() => {
   if (status.value === 429) {
     return {
-      title: '访问过于频繁',
-      description: countdown.value > 0 ? `请在 ${countdown.value} 秒后重试。` : '可以重新尝试访问。',
+      title: t('error.tooManyRequests'),
+      description:
+        countdown.value > 0
+          ? t('error.retryAfter', { seconds: countdown.value })
+          : t('error.retryReady'),
     };
   }
   if (status.value === 404) {
-    const isSite = rawMessage.value.includes('站点');
+    const isSite = (props.error?.data as any)?.scope === 'site';
     return {
-      title: isSite ? '站点不存在或已停用' : '页面走丢了',
-      description: isSite
-        ? '当前域名未匹配到任何站点，请检查访问地址。'
-        : '链接可能已失效，或内容已下线。',
+      title: isSite ? t('error.siteNotFound') : t('error.pageNotFound'),
+      description: isSite ? t('error.siteNotFoundDesc') : t('error.pageNotFoundDesc'),
     };
   }
   return {
-    title: '内容暂时无法加载',
-    description: '服务出现了一点问题，请稍后重试。',
+    title: t('error.serverTitle'),
+    description: t('error.serverDesc'),
   };
 });
 
 function goHome() {
-  clearError({ redirect: '/' });
+  clearError({ redirect: localePath('/') });
 }
 
 function retry() {
@@ -74,10 +77,14 @@ function retry() {
           :disabled="status === 429 && countdown > 0"
           @click="retry"
         >
-          {{ status === 429 && countdown > 0 ? `${countdown} 秒后重试` : '重试' }}
+          {{ status === 429 && countdown > 0 ? t('common.retryIn', { seconds: countdown }) : t('common.retry') }}
         </button>
-        <NuxtLink v-if="status !== 404 || !rawMessage.includes('站点')" to="/" class="btn btn-secondary">
-          回首页
+        <NuxtLink
+          v-if="status !== 404 || (error?.data as any)?.scope !== 'site'"
+          :to="localePath('/')"
+          class="btn btn-secondary"
+        >
+          {{ t('common.backHome') }}
         </NuxtLink>
       </div>
     </div>

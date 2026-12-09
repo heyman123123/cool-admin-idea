@@ -20,8 +20,12 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
+const { t } = useI18n();
 const visible = ref(false);
 const strength = computed(() => passwordStrength(props.modelValue));
+const strengthLabel = computed(() =>
+  strength.value.key ? t(strength.value.key) : t('auth.strengthEmpty')
+);
 
 function onInput(event: Event) {
   emit('update:modelValue', (event.target as HTMLInputElement).value);
@@ -48,11 +52,11 @@ function onInput(event: Event) {
       <button
         type="button"
         class="password-toggle"
-        :aria-label="visible ? '隐藏密码' : '显示密码'"
+        :aria-label="visible ? t('auth.hidePassword') : t('auth.showPassword')"
         :aria-pressed="visible"
         @click="visible = !visible"
       >
-        {{ visible ? '隐藏' : '显示' }}
+        {{ visible ? t('auth.hide') : t('auth.show') }}
       </button>
     </div>
     <template v-if="props.showStrength">
@@ -63,7 +67,7 @@ function onInput(event: Event) {
           :class="index <= strength.level ? `is-on-${strength.level}` : ''"
         />
       </div>
-      <p class="hint" role="status">密码强度：{{ strength.label }}</p>
+      <p class="hint" role="status">{{ t('auth.strength', { label: strengthLabel }) }}</p>
     </template>
     <p v-if="props.hint" class="hint">{{ props.hint }}</p>
     <p v-if="props.error" :id="`${props.id}-error`" class="error-text" role="alert">

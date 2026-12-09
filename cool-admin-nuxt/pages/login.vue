@@ -1,9 +1,11 @@
 <script setup lang="ts">
 const route = useRoute();
+const { t } = useI18n();
+const localePath = useLocalePath();
 const { data: shell } = await useSiteShell();
 
 const site = computed(() => shell.value?.site ?? null);
-const siteName = computed(() => site.value?.name || '内容站点');
+const siteName = computed(() => site.value?.name || t('common.siteFallback'));
 
 const identifier = ref('');
 const password = ref('');
@@ -19,7 +21,7 @@ const showExpired = computed(() => String(route.query.expired || '') === '1');
 async function submit() {
   formError.value = null;
   if (!identifier.value.trim() || !password.value) {
-    formError.value = '请输入账号和密码';
+    formError.value = t('auth.missingCredentials');
     return;
   }
   submitting.value = true;
@@ -34,51 +36,57 @@ async function submit() {
     formError.value =
       error?.data?.statusMessage ||
       error?.data?.message ||
-      '账号或密码错误';
+      t('auth.wrongCredentials');
     submitting.value = false;
   }
 }
 
 useSeoMeta({
-  title: () => `登录 · ${siteName.value}`,
-  description: () => `登录 ${siteName.value}，管理你的个人资料。`,
+  title: () => `${t('auth.loginTitle')} · ${siteName.value}`,
+  description: () => t('auth.seoLoginDesc', { site: siteName.value }),
 });
 </script>
 
 <template>
   <AuthShell
     :site="site"
-    title="登录"
-    lead="使用用户名、手机号或邮箱登录。"
+    :title="t('auth.loginTitle')"
+    :lead="t('auth.loginLead')"
   >
-    <FormAlert v-if="showRegistered" type="success" message="注册成功，请登录。" />
-    <FormAlert v-if="showExpired" type="error" message="登录已过期，请重新登录。" />
+    <FormAlert
+      v-if="showRegistered"
+      type="success"
+      :message="t('auth.registered')"
+    />
+    <FormAlert v-if="showExpired" type="error" :message="t('auth.expired')" />
     <FormAlert :message="formError" />
 
     <form novalidate @submit.prevent="submit">
       <FormField
         id="login-identifier"
         v-model="identifier"
-        label="用户名 / 手机号 / 邮箱"
+        :label="t('auth.identifier')"
         autocomplete="username"
         required
       />
       <PasswordField
         id="login-password"
         v-model="password"
-        label="密码"
+        :label="t('auth.password')"
         autocomplete="current-password"
         required
       />
       <button class="btn btn-primary" type="submit" :disabled="submitting">
-        {{ submitting ? '登录中…' : '登录' }}
+        {{ submitting ? t('auth.loggingIn') : t('common.login') }}
       </button>
     </form>
 
     <p class="auth-form__switch">
-      还没有账号？
-      <NuxtLink :to="{ path: '/register', query: { redirect: route.query.redirect } }">
-        立即注册
+      {{ t('auth.noAccount') }}
+      <NuxtLink
+        :to="localePath({ path: '/register', query: { redirect: route.query.redirect } })"
+      >
+        {{ t('auth.registerNow') }}
       </NuxtLink>
     </p>
   </AuthShell>

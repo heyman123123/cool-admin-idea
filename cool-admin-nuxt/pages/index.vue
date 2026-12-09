@@ -12,13 +12,14 @@ interface HomeData {
 
 const route = useRoute();
 const requestFetch = useRequestFetch();
+const { t, locale } = useI18n();
+const { channelUrl, articleUrl } = useCmsUrl();
+// 语言不再走 query：由 URL 前缀（/en、/ja）在服务端解析，避免两种来源打架
 const siteQuery = computed(() => ({
   site: route.query.site ? String(route.query.site) : undefined,
-  lang: route.query.lang ? String(route.query.lang) : undefined,
+  lang: locale.value,
 }));
-const dataKey = computed(
-  () => `home:${siteQuery.value.site || ''}:${siteQuery.value.lang || ''}`
-);
+const dataKey = computed(() => `home:${siteQuery.value.site || ''}:${locale.value}`);
 const { data, error } = await useAsyncData(
   dataKey.value,
   () => requestFetch<HomeData>('/api/home', { query: siteQuery.value }),
@@ -28,7 +29,7 @@ const { data, error } = await useAsyncData(
 if (error.value || !data.value) {
   throw createError({
     statusCode: 500,
-    statusMessage: '首页加载失败',
+    statusMessage: t('home.loadFailed'),
     fatal: true,
   });
 }
@@ -57,7 +58,7 @@ function channelName(article: Article): string | null {
 }
 
 const seo = computed<Record<string, any>>(() => site.value?.seo || {});
-const siteName = computed(() => site.value?.name || '内容站点');
+const siteName = computed(() => site.value?.name || t('common.siteFallback'));
 
 useSeoMeta({
   title: () => String(seo.value.title || siteName.value),
@@ -77,7 +78,7 @@ useSeoMeta({
         :class="{ 'home-hero--single': articles.length === 1 }"
       >
         <div class="home-hero__lead">
-          <NuxtLink :to="lead.slug ? `/article/${lead.slug}` : '#'">
+          <NuxtLink :to="articleUrl(lead.slug)">
             <CoverImage
               :src="lead.cover"
               :alt="lead.title || ''"
@@ -87,7 +88,7 @@ useSeoMeta({
               eager
             />
             <span v-if="channelName(lead)" class="kicker">{{ channelName(lead) }}</span>
-            <h1 class="headline-display">{{ lead.title || '未命名文章' }}</h1>
+            <h1 class="headline-display">{{ lead.title || t('common.untitledArticle') }}</h1>
             <p v-if="lead.summary" class="dek">{{ lead.summary }}</p>
             <KickerMeta :author="lead.author" :date="lead.publishedAt" />
           </NuxtLink>
@@ -106,8 +107,8 @@ useSeoMeta({
 
       <section v-if="latest.length">
         <div class="section-head">
-          <h2>最新</h2>
-          <span class="meta">持续更新</span>
+          <h2>{{ t('home.latest') }}</h2>
+          <span class="meta">{{ t('home.updating') }}</span>
         </div>
         <div class="card-grid">
           <ArticleCard
@@ -123,7 +124,7 @@ useSeoMeta({
         <NuxtLink
           v-for="channel in channels"
           :key="channel.id"
-          :to="channelHref(channel)"
+          :to="channelUrl(channel)"
           class="chip"
         >
           {{ channel.name || channel.code }}
@@ -133,14 +134,14 @@ useSeoMeta({
 
     <EmptyState
       v-else
-      title="本站内容正在筹备"
-      description="先去栏目看看，稍后再来。"
+      :title="t('home.emptyTitle')"
+      :description="t('home.emptyDesc')"
     >
       <div class="chips" style="justify-content: center; border-top: 0">
         <NuxtLink
           v-for="channel in channels"
           :key="channel.id"
-          :to="channelHref(channel)"
+          :to="channelUrl(channel)"
           class="chip"
         >
           {{ channel.name || channel.code }}

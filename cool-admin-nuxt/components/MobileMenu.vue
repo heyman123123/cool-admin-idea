@@ -8,6 +8,9 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{ close: [] }>();
+const { t } = useI18n();
+const localePath = useLocalePath();
+const { channelUrl, homeUrl } = useCmsUrl();
 const route = useRoute();
 const panel = ref<HTMLElement | null>(null);
 const closeRef = ref<HTMLButtonElement | null>(null);
@@ -46,34 +49,40 @@ function onKeydown(event: KeyboardEvent) {
 }
 
 function logoutHref() {
-  return props.member ? '/account' : `/login?redirect=${encodeURIComponent(route.fullPath)}`;
+  return props.member
+    ? localePath('/account')
+    : localePath({ path: '/login', query: { redirect: route.fullPath } });
 }
 </script>
 
 <template>
-  <div ref="panel" class="mobile-menu" role="dialog" aria-modal="true" aria-label="站点菜单">
+  <div ref="panel" class="mobile-menu" role="dialog" aria-modal="true" :aria-label="t('nav.siteMenu')">
     <button
       ref="closeRef"
       type="button"
       class="mobile-menu__close"
-      aria-label="关闭菜单"
+      :aria-label="t('nav.closeMenu')"
       @click="emit('close')"
     >
       <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
         <path d="M3 3l12 12M15 3L3 15" stroke="currentColor" stroke-width="1.6" />
       </svg>
     </button>
-    <NuxtLink to="/" @click="emit('close')">首页</NuxtLink>
+    <NuxtLink :to="homeUrl()" @click="emit('close')">{{ t('common.home') }}</NuxtLink>
     <NuxtLink
       v-for="channel in channels"
       :key="channel.id"
-      :to="channelHref(channel)"
+      :to="channelUrl(channel)"
       @click="emit('close')"
     >
       {{ channel.name || channel.code }}
     </NuxtLink>
     <NuxtLink :to="logoutHref()" @click="emit('close')">
-      {{ member ? `个人中心（${member.nickname || member.username}）` : '登录 / 注册' }}
+      {{
+        member
+          ? t('header.accountWithName', { name: member.nickname || member.username })
+          : t('header.loginOrRegister')
+      }}
     </NuxtLink>
   </div>
 </template>

@@ -5,15 +5,17 @@ defineProps<{
   items: Article[];
   channelNames?: Record<string, string>;
 }>();
+const { t } = useI18n();
+const { articleUrl } = useCmsUrl();
 </script>
 
 <template>
   <div class="brief-list">
-    <div class="brief-list__head">编辑推荐</div>
+    <div class="brief-list__head">{{ t('home.editorsPick') }}</div>
     <ol>
       <li v-for="item in items" :key="item.id">
-        <NuxtLink :to="item.slug ? `/article/${item.slug}` : '#'">
-          {{ item.title || '未命名文章' }}
+        <NuxtLink :to="articleUrl(item.slug)">
+          {{ item.title || t('common.untitledArticle') }}
         </NuxtLink>
       </li>
     </ol>

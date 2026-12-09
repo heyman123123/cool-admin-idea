@@ -4,10 +4,12 @@ import type { Member } from '~/types';
 definePageMeta({ middleware: 'auth' });
 
 const { data: shell } = await useSiteShell();
+const { t } = useI18n();
+const localePath = useLocalePath();
 
 const member = useState<Member | null>('member', () => null);
 const site = computed(() => shell.value?.site ?? null);
-const siteName = computed(() => site.value?.name || '内容站点');
+const siteName = computed(() => site.value?.name || t('common.siteFallback'));
 
 const activeTab = ref<'profile' | 'security'>('profile');
 const nickname = ref(member.value?.nickname || '');
@@ -28,14 +30,14 @@ const initial = computed(() =>
 const joinedAt = computed(() => formatDate(member.value?.createTime).slice(0, 10));
 
 function redirectToLogin() {
-  window.location.assign('/login?redirect=%2Faccount');
+  window.location.assign(localePath({ path: '/login', query: { redirect: '/account' } }));
 }
 
 async function saveProfile() {
   profileMessage.value = null;
   profileError.value = null;
   if (!nickname.value.trim()) {
-    profileError.value = '昵称不能为空';
+    profileError.value = t('auth.nicknameRequired');
     return;
   }
   profileSaving.value = true;
@@ -46,14 +48,14 @@ async function saveProfile() {
     });
     member.value = result.member;
     nickname.value = result.member.nickname || '';
-    profileMessage.value = '资料已更新';
+    profileMessage.value = t('auth.profileSaved');
   } catch (error: any) {
     if (error?.statusCode === 401) {
       redirectToLogin();
       return;
     }
     profileError.value =
-      error?.data?.statusMessage || error?.data?.message || '资料更新失败';
+      error?.data?.statusMessage || error?.data?.message || t('auth.profileFailed');
   } finally {
     profileSaving.value = false;
   }
@@ -64,11 +66,11 @@ async function savePassword() {
   passwordError.value = null;
   const issue = validatePassword(newPassword.value);
   if (issue) {
-    passwordError.value = issue;
+    passwordError.value = t(issue);
     return;
   }
   if (newPassword.value !== confirmPassword.value) {
-    passwordError.value = '两次输入的新密码不一致';
+    passwordError.value = t('auth.newPasswordMismatch');
     return;
   }
   passwordSaving.value = true;
@@ -80,7 +82,7 @@ async function savePassword() {
         password: newPassword.value,
       },
     });
-    passwordMessage.value = '密码已更新';
+    passwordMessage.value = t('auth.passwordSaved');
     oldPassword.value = '';
     newPassword.value = '';
     confirmPassword.value = '';
@@ -90,7 +92,7 @@ async function savePassword() {
       return;
     }
     passwordError.value =
-      error?.data?.statusMessage || error?.data?.message || '密码更新失败';
+      error?.data?.statusMessage || error?.data?.message || t('auth.passwordFailed');
   } finally {
     passwordSaving.value = false;
   }
@@ -100,13 +102,13 @@ async function logout() {
   try {
     await $fetch('/api/auth/logout', { method: 'POST' });
   } finally {
-    window.location.assign('/');
+    window.location.assign(localePath('/'));
   }
 }
 
 useSeoMeta({
-  title: () => `个人中心 · ${siteName.value}`,
-  description: () => `${siteName.value} 会员个人中心。`,
+  title: () => t('auth.seoAccountTitle', { site: siteName.value }),
+  description: () => t('auth.seoAccountDesc', { site: siteName.value }),
   robots: 'noindex',
 });
 </script>
@@ -121,13 +123,15 @@ useSeoMeta({
           {{ member.username }}
           <template v-if="member.phone"> · {{ maskPhone(member.phone) }}</template>
           <template v-if="member.email"> · {{ maskEmail(member.email) }}</template>
-          <template v-if="joinedAt"> · 会员自 {{ joinedAt }}</template>
+          <template v-if="joinedAt"> · {{ t('auth.memberSince', { since: joinedAt }) }}</template>
         </p>
       </div>
-      <button type="button" class="btn btn-secondary" @click="logout">退出登录</button>
+      <button type="button" class="btn btn-secondary" @click="logout">
+        {{ t('common.logout') }}
+      </button>
     </div>
 
-    <div v-if="member" class="tabs" role="tablist" aria-label="个人中心">
+    <div v-if="member" class="tabs" role="tablist" :aria-label="t('auth.tabsAria')">
       <button
         id="tab-profile"
         type="button"
@@ -136,7 +140,7 @@ useSeoMeta({
         :aria-controls="'panel-profile'"
         @click="activeTab = 'profile'"
       >
-        资料
+        {{ t('auth.tabProfile') }}
       </button>
       <button
         id="tab-security"
@@ -146,7 +150,7 @@ useSeoMeta({
         :aria-controls="'panel-security'"
         @click="activeTab = 'security'"
       >
-        安全
+        {{ t('auth.tabSecurity') }}
       </button>
     </div>
 
@@ -157,19 +161,19 @@ useSeoMeta({
       aria-labelledby="tab-profile"
       class="panel"
     >
-      <h2>个人资料</h2>
+      <h2>{{ t('auth.profileHeading') }}</h2>
       <FormAlert :message="profileMessage" type="success" />
       <FormAlert :message="profileError" />
       <form novalidate @submit.prevent="saveProfile">
         <FormField
           id="account-nickname"
           v-model="nickname"
-          label="昵称"
+          :label="t('auth.nickname')"
           autocomplete="nickname"
-          hint="展示在站内，最多 100 个字符"
+          :hint="t('auth.nicknameHint')"
         />
         <div class="field">
-          <label for="account-phone">手机号</label>
+          <label for="account-phone">{{ t('auth.phoneLabel') }}</label>
           <input
             id="account-phone"
             :value="maskPhone(member.phone)"
@@ -177,10 +181,10 @@ useSeoMeta({
             readonly
             disabled
           />
-          <p class="hint">手机号与邮箱暂不支持自助修改</p>
+          <p class="hint">{{ t('auth.readonlyHint') }}</p>
         </div>
         <div class="field">
-          <label for="account-email">邮箱</label>
+          <label for="account-email">{{ t('auth.emailLabel') }}</label>
           <input
             id="account-email"
             :value="maskEmail(member.email)"
@@ -190,7 +194,7 @@ useSeoMeta({
           />
         </div>
         <button class="btn btn-primary" type="submit" :disabled="profileSaving">
-          {{ profileSaving ? '保存中…' : '保存修改' }}
+          {{ profileSaving ? t('common.saving') : t('common.save') }}
         </button>
       </form>
     </section>
@@ -202,35 +206,35 @@ useSeoMeta({
       aria-labelledby="tab-security"
       class="panel"
     >
-      <h2>修改密码</h2>
+      <h2>{{ t('auth.passwordHeading') }}</h2>
       <FormAlert :message="passwordMessage" type="success" />
       <FormAlert :message="passwordError" />
       <form novalidate @submit.prevent="savePassword">
         <PasswordField
           id="account-old-password"
           v-model="oldPassword"
-          label="当前密码"
+          :label="t('auth.currentPassword')"
           autocomplete="current-password"
           required
         />
         <PasswordField
           id="account-new-password"
           v-model="newPassword"
-          label="新密码"
+          :label="t('auth.newPassword')"
           autocomplete="new-password"
-          :hint="PASSWORD_RULE"
+          :hint="t(PASSWORD_RULE_KEY)"
           show-strength
           required
         />
         <PasswordField
           id="account-confirm-password"
           v-model="confirmPassword"
-          label="确认新密码"
+          :label="t('auth.confirmNewPassword')"
           autocomplete="new-password"
           required
         />
         <button class="btn btn-primary" type="submit" :disabled="passwordSaving">
-          {{ passwordSaving ? '更新中…' : '更新密码' }}
+          {{ passwordSaving ? t('auth.updating') : t('auth.updatePassword') }}
         </button>
       </form>
     </section>

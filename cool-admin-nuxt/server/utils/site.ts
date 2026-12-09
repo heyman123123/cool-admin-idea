@@ -98,13 +98,21 @@ export async function resolveSite(event: any): Promise<SiteInfo> {
   if (event.context.__site) return event.context.__site as SiteInfo;
   const code = resolveSiteCode(event);
   if (!code) {
-    throw createError({ statusCode: 404, statusMessage: '站点不存在或已停用' });
+    throw createError({
+      statusCode: 404,
+      statusMessage: tServer(event, 'site.notFound', '站点不存在或已停用'),
+      data: { scope: 'site' },
+    });
   }
   const cacheKey = `site:${code}`;
   const cached = cacheGet<SiteInfo | { notFound: true }>(cacheKey);
   if (cached) {
     if ((cached as any).notFound) {
-      throw createError({ statusCode: 404, statusMessage: '站点不存在或已停用' });
+      throw createError({
+        statusCode: 404,
+        statusMessage: tServer(event, 'site.notFound', '站点不存在或已停用'),
+        data: { scope: 'site' },
+      });
     }
     bumpStat('cacheHit');
     event.context.__site = cached;
@@ -116,10 +124,17 @@ export async function resolveSite(event: any): Promise<SiteInfo> {
   });
   if (!result.ok || !result.data) {
     if (result.status === 502 || result.status === 503) {
-      throw createError({ statusCode: 503, statusMessage: '站点服务暂不可用' });
+      throw createError({
+        statusCode: 503,
+        statusMessage: tServer(event, 'site.unavailable', '站点服务暂不可用'),
+      });
     }
     cacheSet(cacheKey, { notFound: true }, NEGATIVE_TTL_MS);
-    throw createError({ statusCode: 404, statusMessage: '站点不存在或已停用' });
+    throw createError({
+      statusCode: 404,
+      statusMessage: tServer(event, 'site.notFound', '站点不存在或已停用'),
+      data: { scope: 'site' },
+    });
   }
   const site = result.data;
   cacheSet(cacheKey, site, SITE_TTL_MS);
@@ -136,12 +151,31 @@ export async function resolveSite(event: any): Promise<SiteInfo> {
   return site;
 }
 
+/**
+ * 从 URL 前缀读取语言：`/en/xxx` → `en`，`/xxx` → 默认语言。
+ * 前缀策略（prefix_except_default）下这是语言的唯一权威来源，query/cookie 只做兜底。
+ */
+export function pathLang(event: any, langs: string[]): string {
+  const pathname = String(getRequestURL(event).pathname || '/');
+  const segment = pathname.split('/')[1] || '';
+  const code = segment.toLowerCase();
+  return code && langs.includes(code) ? code : '';
+}
+
 export function resolveLang(event: any, site: SiteInfo): string {
   const langs = site.langs && site.langs.length ? site.langs : [site.defaultLang];
   const query = getQuery(event);
   const cookieLang = getCookie(event, LANG_COOKIE);
   let lang = site.defaultLang;
-  if (query.lang && langs.includes(String(query.lang))) {
+  const prefix = pathLang(event, langs);
+  if (prefix) {
+    lang = prefix;
+    setCookie(event, LANG_COOKIE, lang, {
+      path: '/',
+      sameSite: 'lax',
+      maxAge: 365 * 24 * 3600,
+    });
+  } else if (query.lang && langs.includes(String(query.lang))) {
     lang = String(query.lang);
     setCookie(event, LANG_COOKIE, lang, {
       path: '/',

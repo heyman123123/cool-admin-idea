@@ -1,8 +1,10 @@
 <script setup lang="ts">
 const { data: shell } = await useSiteShell();
+const { t } = useI18n();
+const localePath = useLocalePath();
 
 const site = computed(() => shell.value?.site ?? null);
-const siteName = computed(() => site.value?.name || '内容站点');
+const siteName = computed(() => site.value?.name || t('common.siteFallback'));
 
 const username = ref('');
 const phone = ref('');
@@ -15,21 +17,21 @@ const submitting = ref(false);
 
 function validate(): boolean {
   const next: Record<string, string> = {};
-  if (!username.value.trim()) next.username = '请输入用户名';
+  if (!username.value.trim()) next.username = t('auth.usernameRequired');
   if (!phone.value.trim() && !email.value.trim()) {
-    next.phone = '手机号与邮箱至少填写一项';
-    next.email = '手机号与邮箱至少填写一项';
+    next.phone = t('auth.phoneOrEmailRequired');
+    next.email = t('auth.phoneOrEmailRequired');
   }
   if (phone.value.trim() && !/^[0-9+\-\s]{6,20}$/.test(phone.value.trim())) {
-    next.phone = '手机号格式不正确';
+    next.phone = t('auth.phoneInvalid');
   }
   if (email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
-    next.email = '邮箱格式不正确';
+    next.email = t('auth.emailInvalid');
   }
   const passwordIssue = validatePassword(password.value);
-  if (passwordIssue) next.password = passwordIssue;
+  if (passwordIssue) next.password = t(passwordIssue);
   if (confirmPassword.value !== password.value) {
-    next.confirmPassword = '两次输入的密码不一致';
+    next.confirmPassword = t('auth.passwordMismatch');
   }
   errors.value = next;
   return Object.keys(next).length === 0;
@@ -49,25 +51,27 @@ async function submit() {
         password: password.value,
       },
     });
-    window.location.assign('/account');
+    window.location.assign(localePath('/account'));
   } catch (error: any) {
     formError.value =
-      error?.data?.statusMessage || error?.data?.message || '注册失败，请稍后再试';
+      error?.data?.statusMessage ||
+      error?.data?.message ||
+      t('auth.registerFailed');
     submitting.value = false;
   }
 }
 
 useSeoMeta({
-  title: () => `创建账号 · ${siteName.value}`,
-  description: () => `注册 ${siteName.value} 账号。`,
+  title: () => `${t('auth.registerTitle')} · ${siteName.value}`,
+  description: () => t('auth.seoRegisterDesc', { site: siteName.value }),
 });
 </script>
 
 <template>
   <AuthShell
     :site="site"
-    title="创建账号"
-    :lead="`注册后即可在 ${siteName} 管理个人资料。`"
+    :title="t('auth.registerTitle')"
+    :lead="t('auth.registerLead', { site: siteName })"
   >
     <FormAlert :message="formError" />
 
@@ -75,58 +79,58 @@ useSeoMeta({
       <FormField
         id="register-username"
         v-model="username"
-        label="用户名"
+        :label="t('auth.usernameLabel')"
         autocomplete="username"
         :error="errors.username"
-        hint="3–32 位，作为站内登录名"
+        :hint="t('auth.usernameHint')"
         required
       />
       <FormField
         id="register-phone"
         v-model="phone"
-        label="手机号"
+        :label="t('auth.phoneLabel')"
         type="tel"
         inputmode="tel"
         autocomplete="tel"
         :error="errors.phone"
-        hint="选填，手机号与邮箱至少填写一项"
+        :hint="t('auth.phoneHint')"
       />
       <FormField
         id="register-email"
         v-model="email"
-        label="邮箱"
+        :label="t('auth.emailLabel')"
         type="email"
         inputmode="email"
         autocomplete="email"
         :error="errors.email"
-        hint="选填，手机号与邮箱至少填写一项"
+        :hint="t('auth.phoneHint')"
       />
       <PasswordField
         id="register-password"
         v-model="password"
-        label="密码"
+        :label="t('auth.password')"
         autocomplete="new-password"
         :error="errors.password"
-        :hint="PASSWORD_RULE"
+        :hint="t(PASSWORD_RULE_KEY)"
         show-strength
         required
       />
       <PasswordField
         id="register-confirm"
         v-model="confirmPassword"
-        label="确认密码"
+        :label="t('auth.confirmPassword')"
         autocomplete="new-password"
         :error="errors.confirmPassword"
         required
       />
       <button class="btn btn-primary" type="submit" :disabled="submitting">
-        {{ submitting ? '创建中…' : '创建账号' }}
+        {{ submitting ? t('auth.registering') : t('auth.registerTitle') }}
       </button>
     </form>
 
     <p class="auth-form__switch">
-      已有账号？
-      <NuxtLink to="/login">去登录</NuxtLink>
+      {{ t('auth.haveAccount') }}
+      <NuxtLink :to="localePath('/login')">{{ t('auth.goLogin') }}</NuxtLink>
     </p>
   </AuthShell>
 </template>

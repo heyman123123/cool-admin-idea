@@ -16,7 +16,11 @@ export default defineEventHandler(async (event) => {
   const channels = await fetchChannels(event, site, lang);
   const channel = findChannel(channels, String(query.path || ''));
   if (!channel) {
-    throw createError({ statusCode: 404, statusMessage: '栏目不存在' });
+    throw createError({
+      statusCode: 404,
+      statusMessage: tServer(event, 'channel.notFound', '栏目不存在'),
+      data: { scope: 'channel' },
+    });
   }
   const page = Math.max(1, Math.floor(Number(query.page) || 1));
   const articles = await fetchArticleList(event, site, lang, {

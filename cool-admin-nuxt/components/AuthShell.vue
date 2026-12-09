@@ -10,9 +10,13 @@ const props = withDefaults(
   { site: null, lead: '' }
 );
 
-const siteName = computed(() => props.site?.name || '内容站点');
+const { t } = useI18n();
+const localePath = useLocalePath();
+const siteName = computed(() => props.site?.name || t('common.siteFallback'));
 const siteIntro = computed(
-  () => props.site?.seo?.description || `欢迎来到 ${siteName.value}，登录后可管理个人资料。`
+  () =>
+    props.site?.seo?.description ||
+    t('auth.welcomeIntro', { site: siteName.value })
 );
 </script>
 
@@ -20,13 +24,13 @@ const siteIntro = computed(
   <div class="container-shell">
     <div class="auth-shell">
       <aside class="auth-brand">
-        <NuxtLink to="/" class="brand">{{ siteName }}</NuxtLink>
-        <h2>读者，欢迎回来</h2>
+        <NuxtLink :to="localePath('/')" class="brand">{{ siteName }}</NuxtLink>
+        <h2>{{ t('auth.welcomeBack') }}</h2>
         <p>{{ siteIntro }}</p>
       </aside>
       <div class="auth-form-wrap">
         <div class="auth-form">
-          <NuxtLink to="/" class="meta">← 返回首页</NuxtLink>
+          <NuxtLink :to="localePath('/')" class="meta">{{ t('auth.backToHome') }}</NuxtLink>
           <h1 style="margin-top: 12px">{{ props.title }}</h1>
           <p v-if="props.lead" class="auth-form__lead">{{ props.lead }}</p>
           <slot />

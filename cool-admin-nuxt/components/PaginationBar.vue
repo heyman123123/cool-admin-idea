@@ -9,6 +9,8 @@ const props = withDefaults(
   { query: () => ({}) }
 );
 
+const { t } = useI18n();
+
 const items = computed<(number | null)[]>(() => {
   const total = Math.max(1, props.pages);
   const current = Math.min(Math.max(1, props.page), total);
@@ -37,11 +39,11 @@ function target(page: number) {
 </script>
 
 <template>
-  <nav v-if="pages > 1" class="pagination" aria-label="分页">
+  <nav v-if="pages > 1" class="pagination" :aria-label="t('nav.pagination')">
     <NuxtLink
       v-if="page > 1"
       :to="target(page - 1)"
-      aria-label="上一页"
+      :aria-label="t('nav.prevPage')"
       rel="prev"
     >
       ‹
@@ -62,7 +64,7 @@ function target(page: number) {
     <NuxtLink
       v-if="page < pages"
       :to="target(page + 1)"
-      aria-label="下一页"
+      :aria-label="t('nav.nextPage')"
       rel="next"
     >
       ›
