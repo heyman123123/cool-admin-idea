@@ -24,6 +24,11 @@ export default (): ModuleConfig => {
 				component: () => import('./views/article.vue')
 			},
 			{
+				meta: { label: '审核工作台' },
+				path: '/cms/review',
+				component: () => import('./views/review.vue')
+			},
+			{
 				meta: { label: '分发记录' },
 				path: '/cms/distribution',
 				component: () => import('./views/distribution.vue')

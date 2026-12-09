@@ -3847,6 +3847,21 @@ declare namespace Eps {
 
 	interface CmsArticle {
 		/**
+		 * 审核工作台-待审队列
+		 */
+		queue(data?: any): Promise<any>;
+
+		/**
+		 * 审核工作台-各状态数量
+		 */
+		stats(data?: any): Promise<any>;
+
+		/**
+		 * 审核工作台-批量通过/驳回
+		 */
+		batch(data?: any): Promise<any>;
+
+		/**
 		 * 状态流转
 		 */
 		transition(data?: any): Promise<any>;
@@ -3910,6 +3925,9 @@ declare namespace Eps {
 		 * 权限标识
 		 */
 		permission: {
+			queue: string;
+			stats: string;
+			batch: string;
 			transition: string;
 			distribute: string;
 			versions: string;
@@ -3928,6 +3946,9 @@ declare namespace Eps {
 		 * 权限状态
 		 */
 		_permission: {
+			queue: boolean;
+			stats: boolean;
+			batch: boolean;
 			transition: boolean;
 			distribute: boolean;
 			versions: boolean;

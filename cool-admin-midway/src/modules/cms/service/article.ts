@@ -363,6 +363,70 @@ export class CmsArticleService extends BaseService {
   }
 
   /**
+   * 审核工作台-待审队列
+   * 与 page() 的差别：默认只看「待审核」，并限制单页上限，供批量维度使用。
+   */
+  async reviewQueue(query: any): Promise<any> {
+    const q: any = { ...(query || {}) };
+    if (q.status === undefined || q.status === '' || q.status === null) {
+      q.status = CMS_ARTICLE_STATUS.PENDING;
+    }
+    q.page = Math.max(1, Number(q.page) || 1);
+    q.size = Math.min(100, Math.max(1, Number(q.size) || 20));
+    return this.page(q);
+  }
+
+  /**
+   * 各状态文章数（工作台 tab 角标）
+   */
+  async reviewStats(): Promise<Record<number, number>> {
+    const qb = this.articleEntity
+      .createQueryBuilder('a')
+      .select('a.status', 'status')
+      .addSelect('COUNT(1)', 'count')
+      .groupBy('a.status');
+    await this.siteService.applySitePermission(qb, this.baseCtx, 'a');
+    const rows = await qb.getRawMany();
+    const map: Record<number, number> = {};
+    rows.forEach(row => {
+      map[Number(row.status)] = Number(row.count);
+    });
+    return map;
+  }
+
+  /**
+   * 批量审核：逐条走状态机，单条失败不影响其它条，返回逐条结果供前端提示。
+   * 不在这里手写 update，避免绕开版本快照与缓存失效。
+   */
+  async batchReview(
+    ids: number[],
+    action: string,
+    payload: any,
+    ctx: any
+  ): Promise<any> {
+    const list = (ids || []).map(id => Number(id)).filter(id => !!id);
+    if (!list.length) {
+      throw new CoolCommException('请选择要处理的文章');
+    }
+    // 审核备注既可能是 reviewRemark（审核场景），也可能是 remark（通用），版本快照里统一记 remark
+    const body = {
+      ...(payload || {}),
+      remark: (payload && (payload.remark ?? payload.reviewRemark)) || null,
+    };
+    const failed: { id: number; message: string }[] = [];
+    let success = 0;
+    for (const id of list) {
+      try {
+        await this.transition(id, action, body, ctx);
+        success += 1;
+      } catch (e: any) {
+        failed.push({ id, message: e && e.message ? e.message : String(e) });
+      }
+    }
+    return { total: list.length, success, failed };
+  }
+
+  /**
    * 版本列表
    */
   async versions(id: number, ctx: any): Promise<any[]> {
