@@ -204,6 +204,11 @@ export class CmsOpenService extends BaseService {
         '(a.siteId = :siteId OR EXISTS (SELECT 1 FROM cms_article_site s WHERE s.articleId = a.id AND s.siteId = :siteId AND s.status = :pubStatus))',
         { siteId: site.id, pubStatus: CMS_ARTICLE_STATUS.PUBLISHED }
       );
+    // 与详情接口保持一致：当前语言没有译文的内容不进列表，
+    // 否则列表会给出默认语言标题 + 该语言不存在的 slug，点开即 404
+    if (lang !== fallbackLang) {
+      qb.andWhere('b.id IS NOT NULL');
+    }
     if (channelId) {
       qb.andWhere('a.channelId = :channelId', { channelId });
     }
@@ -418,6 +423,10 @@ export class CmsOpenService extends BaseService {
       extra: langRow.extra || null,
       tags: langRow.tags || [],
       seo: mergeSeo(site.seo, channelSeo, langRow.seo, articleSite?.seo),
+      // 该文章实际有哪些语言版本（供前台输出 hreflang / 语言切换，避免指向 404）
+      translations: langs
+        .filter(l => !!l.slug)
+        .map(l => ({ lang: l.lang, slug: l.slug })),
       _fallback: picked.fallback,
     };
   }
