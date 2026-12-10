@@ -45,6 +45,14 @@ if (error.value || !data.value) {
 
 const site = computed(() => data.value?.site ?? null);
 const article = computed(() => data.value?.article ?? null);
+
+// 写回该文章实际存在的语言版本，供 layout 生成正确的 hreflang（缺译不互相指向）
+const pageTranslations = useState<Array<{ lang: string; slug: string }>>(
+  'pageTranslations',
+  () => []
+);
+pageTranslations.value =
+  ((data.value?.article as any)?.translations as Array<{ lang: string; slug: string }>) || [];
 const channel = computed(() => data.value?.channel ?? null);
 const breadcrumb = computed(() => data.value?.breadcrumb ?? []);
 
