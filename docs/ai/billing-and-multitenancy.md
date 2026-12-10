@@ -115,3 +115,11 @@ WHERE id = :teamId
 - 预付还是后付？（影响是否需要授信、发票流程）
 - 币种只做 USD，还是要支持 CNY 双币种展示？
 - 是否给新客户送免费额度（如 1 USD 试用）？
+
+## 日汇总的耗时与历史回填
+
+`ai_usage_daily` 新增 `durationMs`（当日耗时合计），报表 `avgDuration = durationMs / requests`，
+不再恒为 0。
+
+历史补数：`POST /admin/ai/report/rollup {from, to}`，逐日覆盖重算（幂等），单次上限 60 天；
+不传 `from/to` 时仍按 `{date}` 或「昨天」单日汇总。

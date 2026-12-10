@@ -94,6 +94,16 @@ export function resolveSiteCode(event: any): string | null {
   return null;
 }
 
+/**
+ * 轻量语言前缀识别：只做形态判断（如 en / zh-cn），不依赖站点已启用的语言。
+ * 站点信息本身要按语言返回站名，所以在拿到 site 之前就得知道 URL 前缀。
+ */
+function rawPrefixLang(event: any): string {
+  const pathname = String(getRequestURL(event).pathname || '/');
+  const segment = (pathname.split('/')[1] || '').toLowerCase();
+  return /^[a-z]{2}(-[a-z]{2,4})?$/.test(segment) ? segment : '';
+}
+
 export async function resolveSite(event: any): Promise<SiteInfo> {
   if (event.context.__site) return event.context.__site as SiteInfo;
   const code = resolveSiteCode(event);
@@ -104,7 +114,12 @@ export async function resolveSite(event: any): Promise<SiteInfo> {
       data: { scope: 'site' },
     });
   }
-  const cacheKey = `site:${code}`;
+  // 内部 /api/* 请求路径不含语言前缀，语言由页面显式放在 query.lang 里
+  const queryLang = String(getQuery(event).lang || '').toLowerCase();
+  const prefixLang =
+    rawPrefixLang(event) ||
+    (/^[a-z]{2}(-[a-z]{2,4})?$/.test(queryLang) ? queryLang : '');
+  const cacheKey = `site:${code}:${prefixLang || 'default'}`;
   const cached = cacheGet<SiteInfo | { notFound: true }>(cacheKey);
   if (cached) {
     if ((cached as any).notFound) {
@@ -120,7 +135,7 @@ export async function resolveSite(event: any): Promise<SiteInfo> {
   }
   bumpStat('backendCalls');
   const result = await backendRequest<SiteInfo>(event, '/open/cms/site', {
-    query: { code },
+    query: prefixLang ? { code, lang: prefixLang } : { code },
   });
   if (!result.ok || !result.data) {
     if (result.status === 502 || result.status === 503) {

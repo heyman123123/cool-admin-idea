@@ -44,3 +44,13 @@ PORT=3000 node .output/server/index.mjs
 
 - 新增语言需要同时改 `nuxt.config.ts` 的 locales 列表和 `i18n/locales/*.json`，属于构建期配置；站点只能在其子集里启用。
 - 文章/栏目 slug 按语言各自维护，切换语言时若目标语言没有对应 slug，会展示回退内容而不是 404。
+## 站点名称与 SEO 的语言维度
+
+`cms_site.name` / `seo` 只作为默认语言兜底。多语言站名放在 `cms_site_lang(siteId, lang, name, title, keywords, description)`，
+唯一键 `(siteId, lang)`；保存时只接受站点 `langs` 里已启用的语言，其余直接丢弃，避免脏数据。
+
+- 后台：站点列表「多语言 → 名称」抽屉，按语言分别填站名与 SEO 三件套。
+- 接口：`POST /admin/cms/site/names/detail {siteId}`、`POST /admin/cms/site/names {siteId, names}`。
+- 前台：`/open/cms/site?code=&lang=` 返回该语言的 `name` 与 `langSeo`，缺失时回落站点默认名称并带 `_nameFallback: true`。
+
+`/zh-cn/...` 这类默认语言前缀由 `server/middleware/default-lang-prefix.ts` 301 到无前缀地址，保留 query。

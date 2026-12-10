@@ -16,8 +16,10 @@ export class OpenCmsController extends BaseController {
 
   @Get('/site', { summary: '站点信息' })
   async site() {
-    const { code } = this.baseCtx.query;
-    return this.ok(await this.cmsOpenService.getSite(code as string));
+    const { code, lang } = this.baseCtx.query;
+    return this.ok(
+      await this.cmsOpenService.getSite(code as string, lang as string)
+    );
   }
 
   @Get('/channel', { summary: '栏目树' })

@@ -4,6 +4,7 @@ import { InjectEntityModel } from '@midwayjs/typeorm';
 import { Repository } from 'typeorm';
 import { CmsSiteEntity } from '../entity/site';
 import { CmsSiteUserEntity } from '../entity/site_user';
+import { CmsSiteLangEntity } from '../entity/site_lang';
 
 /**
  * 解析后的站点上下文
@@ -27,6 +28,9 @@ export class CmsSiteService extends BaseService {
 
   @InjectEntityModel(CmsSiteUserEntity)
   siteUserEntity: Repository<CmsSiteUserEntity>;
+
+  @InjectEntityModel(CmsSiteLangEntity)
+  siteLangEntity: Repository<CmsSiteLangEntity>;
 
   /**
    * 是否超管
@@ -129,6 +133,60 @@ export class CmsSiteService extends BaseService {
       });
     }
     return qb;
+  }
+
+  /**
+   * 读取站点多语言信息，返回 { lang: {name,title,keywords,description} }
+   */
+  async getSiteNames(siteId: number): Promise<Record<string, any>> {
+    const rows = await this.siteLangEntity.find({
+      where: { siteId: Number(siteId) },
+    });
+    const map: Record<string, any> = {};
+    for (const row of rows) {
+      map[row.lang] = {
+        name: row.name || '',
+        title: row.title || '',
+        keywords: row.keywords || '',
+        description: row.description || '',
+      };
+    }
+    return map;
+  }
+
+  /**
+   * 保存站点多语言信息（整表覆盖该站点，按 lang 幂等）
+   */
+  async saveSiteNames(
+    ctx: any,
+    siteId: number,
+    names: Record<string, any>
+  ): Promise<Record<string, any>> {
+    await this.assertSiteAccess(ctx, siteId);
+    const site = await this.siteEntity.findOne({ where: { id: Number(siteId) } });
+    if (!site) {
+      throw new CoolCommException('站点不存在');
+    }
+    const enabled: string[] = Array.isArray(site.langs) && site.langs.length
+      ? site.langs
+      : [site.defaultLang].filter(Boolean);
+    const entries = Object.entries(names || {}).filter(([lang]) => !!lang);
+    await this.siteLangEntity.delete({ siteId: Number(siteId) });
+    const rows = entries
+      .map(([lang, v]: any) => ({
+        siteId: Number(siteId),
+        lang,
+        name: v && v.name ? String(v.name) : null,
+        title: v && v.title ? String(v.title) : null,
+        keywords: v && v.keywords ? String(v.keywords) : null,
+        description: v && v.description ? String(v.description) : null,
+      }))
+      // 只保留站点已启用的语言，避免脏数据
+      .filter(r => enabled.includes(r.lang));
+    if (rows.length) {
+      await this.siteLangEntity.insert(rows as any);
+    }
+    return this.getSiteNames(siteId);
   }
 
   /**

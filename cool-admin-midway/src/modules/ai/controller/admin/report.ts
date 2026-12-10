@@ -34,6 +34,12 @@ export class AdminAiReportController extends BaseController {
    */
   @Post('/rollup', { summary: '重算用量日汇总' })
   async rollup(@Body() body: any) {
+    // 传 from/to 可批量回填历史区间（一天一次，逐日覆盖，幂等）
+    if (body && body.from && body.to) {
+      return this.ok(
+        await this.aiUsageService.rollupRange(body.from, body.to)
+      );
+    }
     return this.ok(await this.aiUsageService.rollupDaily(body && body.date));
   }
 
