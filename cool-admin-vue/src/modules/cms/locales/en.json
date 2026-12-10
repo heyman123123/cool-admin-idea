@@ -158,5 +158,16 @@
   "名称": "Names",
   "保存成功": "Saved",
   "保存失败": "Save failed",
-  "多语言名称加载失败": "Failed to load names"
+  "多语言名称加载失败": "Failed to load names",
+  "按站点：": "By site:",
+  "待审": "pending",
+  "批量下线": "Batch offline",
+  "撤回": "Withdraw",
+  "重试": "Retry",
+  "撤回分发": "Withdraw distribution",
+  "撤回后目标站点将立即下线该文章，确定继续？": "The article will go offline on the target site immediately. Continue?",
+  "已撤回": "Withdrawn",
+  "撤回失败": "Withdraw failed",
+  "已重新发布到目标站点": "Published to target site again",
+  "重试失败": "Retry failed"
 }

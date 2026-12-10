@@ -53,6 +53,18 @@ const pageTranslations = useState<Array<{ lang: string; slug: string }>>(
 );
 pageTranslations.value =
   ((data.value?.article as any)?.translations as Array<{ lang: string; slug: string }>) || [];
+// 当前语言没有译文时后端会回落到默认语言，页面必须显式告诉读者，避免"看起来是英文站却在读中文"
+const isFallback = computed(() => !!(data.value?.article as any)?._fallback);
+const translationLinks = computed(() =>
+  (pageTranslations.value || [])
+    .filter(item => item.lang !== locale.value)
+    .map(item => ({
+      ...item,
+      label: item.lang,
+      href: `/${item.lang}/article/${item.slug}`
+    }))
+);
+
 const channel = computed(() => data.value?.channel ?? null);
 const breadcrumb = computed(() => data.value?.breadcrumb ?? []);
 
@@ -133,6 +145,21 @@ useSeoMeta({
         <KickerMeta :author="article.author" :date="article.publishedAt" />
       </header>
 
+      <div v-if="isFallback" class="lang-fallback">
+        <span>{{ t('article.langFallback') }}</span>
+        <template v-if="translationLinks.length">
+          <span class="lang-fallback-hint">{{ t('article.otherVersions') }}</span>
+          <NuxtLink
+            v-for="item in translationLinks"
+            :key="item.lang"
+            :to="item.href"
+            class="lang-fallback-link"
+          >
+            {{ item.label }}
+          </NuxtLink>
+        </template>
+      </div>
+
       <div v-if="article.cover" class="article-cover">
         <CoverImage
           :src="article.cover"
@@ -165,3 +192,28 @@ useSeoMeta({
     </article>
   </div>
 </template>
+
+<style scoped>
+.lang-fallback {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 16px 0;
+	padding: 10px 14px;
+	border-left: 3px solid #f0a020;
+	background: rgba(240, 160, 32, 0.08);
+	font-size: 13px;
+	color: #8a5a00;
+}
+
+.lang-fallback-hint {
+	opacity: 0.8;
+}
+
+.lang-fallback-link {
+	margin-right: 8px;
+	color: #1f6feb;
+	text-decoration: underline;
+}
+</style>

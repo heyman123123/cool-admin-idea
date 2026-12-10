@@ -59,7 +59,9 @@
     "loadFailed": "Failed to load the article",
     "unsupported": "This content format cannot be displayed yet ({format}).",
     "unsupportedShort": "This content format cannot be displayed yet.",
-    "backToChannel": "← Back to {name}"
+    "backToChannel": "← Back to {name}",
+    "langFallback": "This article has no translation in your language yet. Showing the default language version.",
+    "otherVersions": "Other versions:"
   },
   "auth": {
     "welcomeBack": "Welcome back, reader",

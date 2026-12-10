@@ -1,4 +1,4 @@
-import { Get } from '@midwayjs/core';
+import { Body, Get, Post } from '@midwayjs/core';
 import { BaseController, CoolController } from '@cool-midway/core';
 import { CmsArticleSiteEntity } from '../../entity/article_site';
 import { CmsDistributionService } from '../../service/distribution';
@@ -18,6 +18,26 @@ export class AdminCmsDistributionController extends BaseController {
     const query = this.baseCtx.query;
     return this.ok(
       await (this.service as CmsDistributionService).page(query, this.baseCtx)
+    );
+  }
+
+  @Post('/retry', { summary: '重试分发（源文章已发布时重新上线）' })
+  async retry(@Body() body: any) {
+    return this.ok(
+      await (this.service as CmsDistributionService).retry(
+        Number(body && body.id),
+        this.baseCtx
+      )
+    );
+  }
+
+  @Post('/withdraw', { summary: '撤回分发（目标站点下线该文章）' })
+  async withdraw(@Body() body: any) {
+    return this.ok(
+      await (this.service as CmsDistributionService).withdraw(
+        Number(body && body.id),
+        this.baseCtx
+      )
     );
   }
 }

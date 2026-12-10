@@ -1,8 +1,12 @@
-import { Provide } from '@midwayjs/core';
-import { BaseService } from '@cool-midway/core';
+import { Inject, Provide } from '@midwayjs/core';
+import { BaseService, CoolCommException } from '@cool-midway/core';
 import { InjectEntityModel } from '@midwayjs/typeorm';
 import { Repository } from 'typeorm';
 import { CmsArticleSiteEntity } from '../entity/article_site';
+import { CmsArticleEntity } from '../entity/article';
+import { CmsCacheService } from './cache';
+import { CmsSiteService } from './site';
+import { CMS_ARTICLE_STATUS } from './article';
 
 /**
  * CMS 分发记录查询
@@ -13,6 +17,79 @@ import { CmsArticleSiteEntity } from '../entity/article_site';
 export class CmsDistributionService extends BaseService {
   @InjectEntityModel(CmsArticleSiteEntity)
   articleSiteEntity: Repository<CmsArticleSiteEntity>;
+
+  @InjectEntityModel(CmsArticleEntity)
+  articleEntity: Repository<CmsArticleEntity>;
+
+  @Inject()
+  cacheService: CmsCacheService;
+
+  @Inject()
+  siteService: CmsSiteService;
+
+  /**
+   * 撤回分发：把目标站点的分发状态置为已下线，前台对该站立即 404。
+   * 只动分发记录，不回滚源文章本身。
+   */
+  async withdraw(id: number, ctx: any): Promise<any> {
+    const row = await this.mustGet(id);
+    await this.siteService.assertSiteAccess(ctx, row.siteId);
+    if (row.status === CMS_ARTICLE_STATUS.OFFLINE) {
+      throw new CoolCommException('该分发已处于下线状态');
+    }
+    if (row.status !== CMS_ARTICLE_STATUS.PUBLISHED) {
+      throw new CoolCommException(
+        `当前分发状态（${row.status}）不支持下线，只有已发布的分发可以撤回`
+      );
+    }
+    await this.articleSiteEntity.update(row.id, {
+      status: CMS_ARTICLE_STATUS.OFFLINE,
+    });
+    await this.cacheService.bump(row.siteId);
+    return { id: row.id, status: CMS_ARTICLE_STATUS.OFFLINE };
+  }
+
+  /**
+   * 重试分发：源文章已发布时，把分发记录重新置为已发布并刷新发布时间（幂等）。
+   * 源文章未发布则拒绝，避免出现"目标站已上线、源站还是草稿"的脏状态。
+   */
+  async retry(id: number, ctx: any): Promise<any> {
+    const row = await this.mustGet(id);
+    await this.siteService.assertSiteAccess(ctx, row.siteId);
+    const article = await this.articleEntity.findOne({
+      where: { id: row.articleId },
+    });
+    if (!article) {
+      throw new CoolCommException('源文章不存在或已删除');
+    }
+    await this.siteService.assertSiteAccess(ctx, article.siteId);
+    if (article.status !== CMS_ARTICLE_STATUS.PUBLISHED) {
+      throw new CoolCommException(
+        `源文章当前状态（${article.status}）不是已发布，不能重试分发`
+      );
+    }
+    const publishedAt = article.publishedAt || new Date();
+    await this.articleSiteEntity.update(row.id, {
+      status: CMS_ARTICLE_STATUS.PUBLISHED,
+      publishedAt,
+    });
+    await this.cacheService.bump(row.siteId);
+    return {
+      id: row.id,
+      status: CMS_ARTICLE_STATUS.PUBLISHED,
+      publishedAt,
+    };
+  }
+
+  private async mustGet(id: number): Promise<CmsArticleSiteEntity> {
+    const row = await this.articleSiteEntity.findOne({
+      where: { id: Number(id) || 0 },
+    });
+    if (!row) {
+      throw new CoolCommException('分发记录不存在');
+    }
+    return row;
+  }
 
   async page(query: any, ctx: any) {
     const page = Math.max(1, Number(query.page) || 1);
