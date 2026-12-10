@@ -79,6 +79,27 @@
 					</template>
 				</el-table-column>
 				<el-table-column prop="createTime" label="记录时间" width="170" />
+				<el-table-column :label="$t('操作')" width="150" fixed="right">
+					<template #default="{ row }">
+						<el-button
+							v-if="row.status === 2"
+							link
+							type="warning"
+							@click="doWithdraw(row)"
+						>
+							{{ $t('撤回') }}
+						</el-button>
+						<el-button
+							v-else-if="row.status === 3"
+							link
+							type="primary"
+							@click="doRetry(row)"
+						>
+							{{ $t('重试') }}
+						</el-button>
+						<span v-else class="muted">—</span>
+					</template>
+				</el-table-column>
 			</el-table>
 
 			<div class="pager">
@@ -100,6 +121,7 @@
 defineOptions({ name: 'cms-distribution' });
 
 import { computed, onMounted, reactive, ref } from 'vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import { t } from '/@/plugins/i18n';
 import { useCool } from '/@/cool';
 

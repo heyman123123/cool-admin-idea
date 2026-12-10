@@ -379,7 +379,10 @@ export class CmsArticleService extends BaseService {
   /**
    * 各状态文章数（工作台 tab 角标）
    */
-  async reviewStats(): Promise<Record<number, number>> {
+  async reviewStats(): Promise<{
+    total: Record<number, number>;
+    bySite: { siteId: number; siteName: string; counts: Record<number, number> }[];
+  }> {
     const qb = this.articleEntity
       .createQueryBuilder('a')
       .select('a.status', 'status')
@@ -391,7 +394,46 @@ export class CmsArticleService extends BaseService {
     rows.forEach(row => {
       map[Number(row.status)] = Number(row.count);
     });
-    return map;
+
+    // 按站点分组的待审/已发布分布，用于工作台顶部的站点概览
+    const siteQb = this.articleEntity
+      .createQueryBuilder('a')
+      .select('a.siteId', 'siteId')
+      .addSelect('a.status', 'status')
+      .addSelect('COUNT(1)', 'count')
+      .groupBy('a.siteId')
+      .addGroupBy('a.status');
+    await this.siteService.applySitePermission(siteQb, this.baseCtx, 'a');
+    const siteRows = await siteQb.getRawMany();
+
+    const siteIds = [...new Set(siteRows.map(r => Number(r.siteId)).filter(Boolean))];
+    const sites = siteIds.length
+      ? await this.articleEntity.manager
+          .createQueryBuilder()
+          .select('s.id', 'id')
+          .addSelect('s.name', 'name')
+          .from('cms_site', 's')
+          .where('s.id IN (:...siteIds)', { siteIds })
+          .getRawMany()
+      : [];
+    const nameMap: Record<number, string> = {};
+    sites.forEach(s => (nameMap[Number(s.id)] = s.name));
+
+    const bySiteMap: Record<number, Record<number, number>> = {};
+    siteRows.forEach(r => {
+      const sid = Number(r.siteId);
+      bySiteMap[sid] = bySiteMap[sid] || {};
+      bySiteMap[sid][Number(r.status)] = Number(r.count);
+    });
+    const bySite = Object.keys(bySiteMap)
+      .map(sid => ({
+        siteId: Number(sid),
+        siteName: nameMap[Number(sid)] || `站点#${sid}`,
+        counts: bySiteMap[Number(sid)],
+      }))
+      .sort((a, b) => b.siteId - a.siteId);
+
+    return { total: map, bySite };
   }
 
   /**

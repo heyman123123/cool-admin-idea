@@ -19,6 +19,21 @@
 				</el-radio-group>
 			</div>
 
+			<div v-if="siteStats.length" class="site-stats">
+				<span class="muted">{{ $t('按站点：') }}</span>
+				<el-tag
+					v-for="s in siteStats"
+					:key="s.siteId"
+					size="small"
+					effect="plain"
+					class="site-tag"
+				>
+					{{ s.siteName }} · {{ $t('待审') }} {{ s.counts[REVIEW_STATUS.PENDING] || 0 }}
+					/ {{ $t('已发布') }} {{ s.counts[REVIEW_STATUS.PUBLISHED] || 0 }}
+					/ {{ $t('已下线') }} {{ s.counts[REVIEW_STATUS.OFFLINE] || 0 }}
+				</el-tag>
+			</div>
+
 			<div class="toolbar">
 				<el-select
 					v-model="query.siteId"
@@ -53,6 +68,15 @@
 						@click="openReject()"
 					>
 						{{ $t('批量驳回') }}{{ selection.length ? `（${selection.length}）` : '' }}
+					</el-button>
+				</template>
+				<template v-else-if="activeStatus === REVIEW_STATUS.PUBLISHED">
+					<el-button
+						type="warning"
+						:disabled="!selection.length"
+						@click="batch('offline')"
+					>
+						{{ $t('批量下线') }}{{ selection.length ? `（${selection.length}）` : '' }}
 					</el-button>
 				</template>
 			</div>
@@ -242,6 +266,8 @@ const actionMap = computed<Record<string, string>>(() => {
 	return out;
 });
 
+const siteStats = ref<any[]>([]);
+
 const rejectVisible = ref(false);
 const rejectRemark = ref('');
 const rejectTargets = ref<number[]>([]);
@@ -255,6 +281,9 @@ function statusTag(status: number) {
 }
 
 function canReview(row: any) {
+	if (activeStatus.value === REVIEW_STATUS.PUBLISHED) {
+		return row.status === REVIEW_STATUS.PUBLISHED;
+	}
 	return row.status === REVIEW_STATUS.PENDING;
 }
 
@@ -264,7 +293,9 @@ function onSelectionChange(rows: any[]) {
 
 async function loadStats() {
 	const res = await api.stats({});
-	counts.value = res || {};
+	// 后端返回 { total: {状态: 数量}, bySite: [{siteId, siteName, counts}] }
+	counts.value = (res && res.total) || {};
+	siteStats.value = (res && res.bySite) || [];
 }
 
 async function load() {
@@ -370,6 +401,18 @@ onMounted(async () => {
 <style lang="scss" scoped>
 .tabs {
 	margin-bottom: 14px;
+}
+
+.site-stats {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 12px;
+}
+
+.site-tag {
+	font-family: inherit;
 }
 
 .tab-badge {

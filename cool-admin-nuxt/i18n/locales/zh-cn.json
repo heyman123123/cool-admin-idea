@@ -59,7 +59,9 @@
     "loadFailed": "文章加载失败",
     "unsupported": "内容格式暂不支持展示（{format}）。",
     "unsupportedShort": "该内容格式暂不支持展示。",
-    "backToChannel": "← 返回栏目「{name}」"
+    "backToChannel": "← 返回栏目「{name}」",
+    "langFallback": "该文章暂无当前语言版本，以下显示默认语言内容。",
+    "otherVersions": "其他语言版本："
   },
   "auth": {
     "welcomeBack": "读者，欢迎回来",

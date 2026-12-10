@@ -349,7 +349,10 @@ export class CmsOpenService extends BaseService {
     const lang = opts.lang || site.defaultLang;
     const now = new Date();
 
-    const negativeKey = `cms:open:not-found:${site.id}:${lang}:${
+    // 负缓存带上站点版本号：发布/下线/撤回/重试都会 bump 版本，
+    // 否则刚撤回又重试的文章会一直被 45s 的负缓存挡住（真实踩过）。
+    const siteVersion = await this.cacheService.getVersion(site.id);
+    const negativeKey = `cms:open:not-found:${site.id}:${siteVersion}:${lang}:${
       opts.id || 0
     }:${normalizedSlug || ''}`;
     if (

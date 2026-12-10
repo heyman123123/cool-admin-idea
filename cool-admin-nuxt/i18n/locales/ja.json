@@ -59,7 +59,9 @@
     "loadFailed": "記事の読み込みに失敗しました",
     "unsupported": "この形式のコンテンツはまだ表示できません（{format}）。",
     "unsupportedShort": "この形式のコンテンツはまだ表示できません。",
-    "backToChannel": "← 「{name}」に戻る"
+    "backToChannel": "← 「{name}」に戻る",
+    "langFallback": "この記事の日本語版はまだありません。既定言語の内容を表示しています。",
+    "otherVersions": "他の言語版："
   },
   "auth": {
     "welcomeBack": "おかえりなさい",
