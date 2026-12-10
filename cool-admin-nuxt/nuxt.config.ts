@@ -4,8 +4,31 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   compatibilityDate: '2025-07-15',
   css: ['~/assets/css/tokens.css', '~/assets/css/main.css'],
+  modules: ['@nuxtjs/i18n'],
   nitro: {
     preset: 'node-server',
+  },
+  // 前台多语言：默认语言不带前缀（/），其余语言走前缀（/en、/ja），SEO 友好。
+  // 站点实际启用的语言以 cms_site.langs 为准，由 layouts/default.vue 做兜底重定向。
+  i18n: {
+    strategy: 'prefix_except_default',
+    defaultLocale: 'zh-cn',
+    locales: [
+      {
+        code: 'zh-cn',
+        language: 'zh-CN',
+        name: '简体中文',
+        file: 'zh-cn.json',
+      },
+      { code: 'en', language: 'en-US', name: 'English', file: 'en.json' },
+      { code: 'ja', language: 'ja-JP', name: '日本語', file: 'ja.json' },
+    ],
+    langDir: 'locales',
+    restructureDir: 'i18n',
+    detectBrowserLanguage: false,
+    // 生产环境用 NUXT_PUBLIC_SITE_URL 指定正式域名，hreflang/canonical 才是绝对地址
+    baseUrl: process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:3000',
+    bundle: { optimizeTranslationDirective: false },
   },
   runtimeConfig: {
     // 后端地址只允许 Nitro 服务端读取，浏览器永远不直连

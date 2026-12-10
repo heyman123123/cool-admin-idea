@@ -22,9 +22,11 @@ export class CmsSiteEntity extends BaseEntity {
   @Column({ comment: '默认语言', length: 20, default: 'zh-cn' })
   defaultLang: string;
 
+  // 注意：不要用 type:'json'。MySQL 下 synchronize 每次启动都会重建该列，
+  // 导致已配置的启用语言被清空；用 text + transformerJson 存 JSON 字符串。
   @Column({
     comment: '启用语言',
-    type: 'json',
+    type: 'text',
     transformer: transformerJson,
     nullable: true,
   })

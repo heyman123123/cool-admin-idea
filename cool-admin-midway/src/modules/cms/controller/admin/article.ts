@@ -83,4 +83,31 @@ export class AdminCmsArticleController extends BaseController {
     );
     return this.ok();
   }
+
+  @Get('/review/queue', { summary: '审核工作台-待审队列' })
+  async reviewQueue() {
+    return this.ok(
+      await (this.service as CmsArticleService).reviewQueue(this.baseCtx.query)
+    );
+  }
+
+  @Get('/review/stats', { summary: '审核工作台-各状态数量' })
+  async reviewStats() {
+    return this.ok(
+      await (this.service as CmsArticleService).reviewStats()
+    );
+  }
+
+  @Post('/review/batch', { summary: '审核工作台-批量通过/驳回' })
+  async reviewBatch() {
+    const { ids, action, payload } = this.baseCtx.request.body as any;
+    return this.ok(
+      await (this.service as CmsArticleService).batchReview(
+        ids,
+        action,
+        payload,
+        this.baseCtx
+      )
+    );
+  }
 }

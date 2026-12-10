@@ -73,6 +73,8 @@ function build(opts: {
     verify: jest.fn(async () => ak),
     checkPermission: jest.fn(async () => undefined),
     addUsedTokens: jest.fn(async () => undefined),
+    reserveTokens: jest.fn(async () => 0),
+    settleTokens: jest.fn(async () => undefined),
   };
   svc.rateLimitService = {
     check: jest.fn(async () => undefined),
@@ -233,8 +235,8 @@ describe('AiGatewayService · 兜底与计量', () => {
 });
 
 describe('AiGatewayService · 上游模型名映射', () => {
-  it('渠道 models 命中则透传原名，否则取唯一真实名', async () => {
-    const c = ch(1, { models: '["gpt-4o-mini","gpt-4o"]' });
+  it('渠道只有一个真实模型时直接透传', async () => {
+    const c = ch(1, { models: '["gpt-4o-mini"]' });
     let receivedModel = '';
     const { svc } = build({
       pickSeq: [[c]],
@@ -243,12 +245,45 @@ describe('AiGatewayService · 上游模型名映射', () => {
         return { data: {}, usage: usageOk };
       },
     });
-    // 对外名 gpt-4 不在渠道真实名列表 → 取首个
     await svc.handleChat(makeCtx(), {
       model: 'gpt-4',
       messages: [{ role: 'user', content: 'hi' }],
     });
     expect(receivedModel).toBe('gpt-4o-mini');
+  });
+
+  it('多渠道模型且无映射时明确报错，不再静默取首个', async () => {
+    const c = ch(1, { models: '["gpt-4o-mini","gpt-4o"]' });
+    const { svc } = build({
+      pickSeq: [[c]],
+      chat: async () => ({ data: {}, usage: usageOk }),
+    });
+    await expect(
+      svc.handleChat(makeCtx(), {
+        model: 'gpt-4',
+        messages: [{ role: 'user', content: 'hi' }],
+      })
+    ).rejects.toMatchObject({ code: 'AI_UPSTREAM_ERROR' });
+  });
+
+  it('extraConfig.modelMap 显式映射优先', async () => {
+    const c = ch(1, {
+      models: '["gpt-4o-mini","gpt-4o"]',
+      extraConfig: JSON.stringify({ modelMap: { 'gpt-4': 'gpt-4o' } }),
+    });
+    let receivedModel = '';
+    const { svc } = build({
+      pickSeq: [[c]],
+      chat: async (_c: any, b: any) => {
+        receivedModel = b.model;
+        return { data: {}, usage: usageOk };
+      },
+    });
+    await svc.handleChat(makeCtx(), {
+      model: 'gpt-4',
+      messages: [{ role: 'user', content: 'hi' }],
+    });
+    expect(receivedModel).toBe('gpt-4o');
   });
 });
 

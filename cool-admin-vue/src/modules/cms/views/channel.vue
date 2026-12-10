@@ -7,7 +7,7 @@
 			class="mb-3"
 			type="warning"
 			:closable="false"
-			title="语言字典未配置，请到系统管理 → 字典管理维护 cms_lang"
+			:title="$t('语言字典未配置，请到系统管理 → 字典管理维护 cms_lang')"
 		/>
 
 		<el-card shadow="never">
@@ -20,8 +20,8 @@
 						:value="l.value"
 					/>
 				</el-select>
-				<el-button type="primary" @click="openAdd()">新增栏目</el-button>
-				<el-button @click="load">刷新</el-button>
+				<el-button type="primary" @click="openAdd()">{{ $t('新增栏目') }}</el-button>
+				<el-button @click="load">{{ $t('刷新') }}</el-button>
 			</div>
 
 			<el-table
@@ -32,22 +32,22 @@
 				border
 				default-expand-all
 			>
-				<el-table-column prop="name" label="栏目名称" min-width="180" />
-				<el-table-column prop="code" label="编码" min-width="140" />
-				<el-table-column label="类型" width="100">
+				<el-table-column prop="name" :label="$t('栏目名称')" min-width="180" />
+				<el-table-column prop="code" :label="$t('编码')" min-width="140" />
+				<el-table-column :label="$t('类型')" width="100">
 					<template #default="{ row }">
 						{{ typeLabel(row.type) }}
 					</template>
 				</el-table-column>
-				<el-table-column prop="path" label="访问路径" min-width="140" />
-				<el-table-column label="显示" width="80">
+				<el-table-column prop="path" :label="$t('访问路径')" min-width="140" />
+				<el-table-column :label="$t('显示')" width="80">
 					<template #default="{ row }">
 						<el-tag :type="row.isShow ? 'success' : 'info'" effect="plain">
-							{{ row.isShow ? '显示' : '隐藏' }}
+							{{ row.isShow ? $t('显示') : $t('隐藏') }}
 						</el-tag>
 					</template>
 				</el-table-column>
-				<el-table-column label="操作" width="180">
+				<el-table-column :label="$t('操作')" width="180">
 					<template #default="{ row }">
 						<el-button link type="primary" @click="openEdit(row)">
 							编辑
@@ -60,11 +60,11 @@
 			</el-table>
 		</el-card>
 
-		<el-dialog v-model="visible" :title="form.id ? '编辑栏目' : '新增栏目'" width="620px">
+		<el-dialog v-model="visible" :title="form.id ? $t('编辑栏目') : $t('新增栏目')" width="620px">
 			<el-form :model="form" label-width="100px">
-				<el-form-item label="上级栏目">
+				<el-form-item :label="$t('上级栏目')">
 					<el-select v-model="form.parentId" clearable style="width: 100%">
-						<el-option label="顶级栏目" :value="0" />
+						<el-option :label="$t('顶级栏目')" :value="0" />
 						<el-option
 							v-for="c in flatOptions"
 							:key="c.id"
@@ -73,10 +73,10 @@
 						/>
 					</el-select>
 				</el-form-item>
-				<el-form-item label="栏目编码" required>
+				<el-form-item :label="$t('栏目编码')" required>
 					<el-input v-model="form.code" />
 				</el-form-item>
-				<el-form-item label="栏目类型">
+				<el-form-item :label="$t('栏目类型')">
 					<el-select v-model="form.type" style="width: 100%">
 						<el-option
 							v-for="t in typeOptions"
@@ -86,25 +86,25 @@
 						/>
 					</el-select>
 				</el-form-item>
-				<el-form-item label="栏目名称">
+				<el-form-item :label="$t('栏目名称')">
 					<el-input v-model="form.name" />
 				</el-form-item>
-				<el-form-item label="访问路径">
+				<el-form-item :label="$t('访问路径')">
 					<el-input v-model="form.path" />
 				</el-form-item>
-				<el-form-item label="排序">
+				<el-form-item :label="$t('排序')">
 					<el-input-number v-model="form.orderNum" :min="1" />
 				</el-form-item>
-				<el-form-item label="显示">
+				<el-form-item :label="$t('显示')">
 					<el-switch v-model="form.isShow" :active-value="1" :inactive-value="0" />
 				</el-form-item>
-				<el-form-item label="状态">
+				<el-form-item :label="$t('状态')">
 					<el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
 				</el-form-item>
 			</el-form>
 			<template #footer>
-				<el-button @click="visible = false">取消</el-button>
-				<el-button type="primary" @click="save">保存</el-button>
+				<el-button @click="visible = false">{{ $t('取消') }}</el-button>
+				<el-button type="primary" @click="save">{{ $t('保存') }}</el-button>
 			</template>
 		</el-dialog>
 	</div>
@@ -116,6 +116,7 @@ defineOptions({ name: 'cms-channel' });
 import { ref, onMounted, computed } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useCool } from '/@/cool';
+import { t } from '/@/plugins/i18n';
 import CmsSiteSwitch from '../components/site-switch.vue';
 import { useCmsSite } from '../hooks/use-cms-site';
 import { useCmsLang } from '../hooks/use-cms-lang';
@@ -131,14 +132,14 @@ const lang = ref('zh-cn');
 const visible = ref(false);
 const form = ref<any>({});
 
-const typeOptions = [
-	{ label: '列表', value: 'list' },
-	{ label: '单页', value: 'single' },
-	{ label: '外链', value: 'link' }
-];
+const typeOptions = computed(() => [
+	{ label: t('列表'), value: 'list' },
+	{ label: t('单页'), value: 'single' },
+	{ label: t('外链'), value: 'link' }
+]);
 
-function typeLabel(t: string) {
-	return typeOptions.find(o => o.value === t)?.label || t;
+function typeLabel(type: string) {
+	return typeOptions.value.find(o => o.value === type)?.label || type;
 }
 
 const flatOptions = computed(() => {
@@ -204,17 +205,19 @@ async function save() {
 		channel,
 		langs: { [lang.value]: { name, path } }
 	});
-	ElMessage.success('已保存');
+	ElMessage.success(t('已保存'));
 	visible.value = false;
 	load();
 }
 
 async function remove(row: any) {
-	await ElMessageBox.confirm(`确认删除栏目「${row.name || row.code}」？`, '提示', {
-		type: 'warning'
-	});
+	await ElMessageBox.confirm(
+		t('确认删除栏目「{name}」？', { name: row.name || row.code }),
+		t('提示'),
+		{ type: 'warning' }
+	);
 	await api.delete([row.id]);
-	ElMessage.success('已删除');
+	ElMessage.success(t('已删除'));
 	load();
 }
 

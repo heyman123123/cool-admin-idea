@@ -12,14 +12,17 @@ interface DetailData {
 
 const route = useRoute();
 const requestFetch = useRequestFetch();
+const { t, locale } = useI18n();
+const { channelUrl } = useCmsUrl();
+const localePath = useLocalePath();
 const slug = computed(() => String(route.params.slug || ''));
 const siteQuery = computed(() => ({
   site: route.query.site ? String(route.query.site) : undefined,
-  lang: route.query.lang ? String(route.query.lang) : undefined,
+  lang: locale.value,
 }));
 
 const { data, error } = await useAsyncData(
-  `article:${siteQuery.value.site || ''}:${siteQuery.value.lang || ''}:${slug.value}`,
+  `article:${siteQuery.value.site || ''}:${locale.value}:${slug.value}`,
   () =>
     requestFetch<DetailData>('/api/article', {
       query: {
@@ -35,23 +38,31 @@ if (error.value || !data.value) {
   const statusCode = (error.value as any)?.statusCode === 404 ? 404 : 500;
   throw createError({
     statusCode,
-    statusMessage: statusCode === 404 ? '文章不存在' : '文章加载失败',
+    statusMessage: statusCode === 404 ? t('article.notFound') : t('article.loadFailed'),
     fatal: true,
   });
 }
 
 const site = computed(() => data.value?.site ?? null);
 const article = computed(() => data.value?.article ?? null);
+
+// 写回该文章实际存在的语言版本，供 layout 生成正确的 hreflang（缺译不互相指向）
+const pageTranslations = useState<Array<{ lang: string; slug: string }>>(
+  'pageTranslations',
+  () => []
+);
+pageTranslations.value =
+  ((data.value?.article as any)?.translations as Array<{ lang: string; slug: string }>) || [];
 const channel = computed(() => data.value?.channel ?? null);
 const breadcrumb = computed(() => data.value?.breadcrumb ?? []);
 
 const crumbs = computed(() => [
-  { label: '首页', href: '/' },
+  { label: t('breadcrumb.home'), href: localePath('/') },
   ...breadcrumb.value.map((item) => ({
     label: item.name || item.code,
-    href: channelHref(item),
+    href: channelUrl(item),
   })),
-  { label: article.value?.title || '文章', href: undefined },
+  { label: article.value?.title || t('article.fallback'), href: undefined },
 ]);
 
 const isHtml = computed(
@@ -75,7 +86,7 @@ const seoTitle = computed(() =>
       article.value?.title ||
       channel.value?.name ||
       site.value?.name ||
-      '文章'
+      t('article.fallback')
   )
 );
 const seoDescription = computed(() =>
@@ -117,7 +128,7 @@ useSeoMeta({
     <article v-if="article">
       <header class="article-head">
         <span v-if="channel" class="kicker">{{ channel.name || channel.code }}</span>
-        <h1>{{ article.title || '未命名文章' }}</h1>
+        <h1>{{ article.title || t('common.untitledArticle') }}</h1>
         <p v-if="article.subtitle" class="article-subtitle">{{ article.subtitle }}</p>
         <KickerMeta :author="article.author" :date="article.publishedAt" />
       </header>
@@ -135,8 +146,10 @@ useSeoMeta({
 
       <div v-if="isHtml" class="prose-article" v-html="article.content || ''" />
       <div v-else class="prose-article">
-        <p>{{ article.summary || '该内容格式暂不支持展示。' }}</p>
-        <p class="meta">内容格式暂不支持展示（{{ article.contentFormat }}）。</p>
+        <p>{{ article.summary || t('article.unsupportedShort') }}</p>
+        <p class="meta">
+          {{ t('article.unsupported', { format: article.contentFormat }) }}
+        </p>
       </div>
 
       <div v-if="tags.length" class="article-tags">
@@ -145,7 +158,9 @@ useSeoMeta({
       </div>
 
       <div v-if="channel" class="article-back">
-        <NuxtLink :to="channelHref(channel)">← 返回栏目「{{ channel.name || channel.code }}」</NuxtLink>
+        <NuxtLink :to="channelUrl(channel)">
+          {{ t('article.backToChannel', { name: channel.name || channel.code }) }}
+        </NuxtLink>
       </div>
     </article>
   </div>

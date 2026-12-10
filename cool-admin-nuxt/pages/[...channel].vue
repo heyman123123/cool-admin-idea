@@ -15,6 +15,9 @@ interface ChannelData {
 
 const route = useRoute();
 const requestFetch = useRequestFetch();
+const { t, locale } = useI18n();
+const { channelUrl } = useCmsUrl();
+const localePath = useLocalePath();
 
 const channelPath = computed(() => {
   const value = route.params.channel;
@@ -23,11 +26,11 @@ const channelPath = computed(() => {
 const page = computed(() => Math.max(1, Math.floor(Number(route.query.page) || 1)));
 const siteQuery = computed(() => ({
   site: route.query.site ? String(route.query.site) : undefined,
-  lang: route.query.lang ? String(route.query.lang) : undefined,
+  lang: locale.value,
 }));
 const dataKey = computed(
   () =>
-    `channel:${siteQuery.value.site || ''}:${siteQuery.value.lang || ''}:${channelPath.value}:${page.value}`
+    `channel:${siteQuery.value.site || ''}:${locale.value}:${channelPath.value}:${page.value}`
 );
 
 const { data, error } = await useAsyncData(
@@ -48,7 +51,7 @@ if (error.value || !data.value) {
   const statusCode = (error.value as any)?.statusCode === 404 ? 404 : 500;
   throw createError({
     statusCode,
-    statusMessage: statusCode === 404 ? '栏目不存在' : '栏目加载失败',
+    statusMessage: statusCode === 404 ? t('channel.notFound') : t('channel.loadFailed'),
     fatal: true,
   });
 }
@@ -68,13 +71,14 @@ function channelName(article: Article): string | null {
   return channelNames.value[String(article.channelId)] || null;
 }
 
-const pagePath = computed(() => `/${channelPath.value}`);
+const pagePath = computed(() => localePath(`/${channelPath.value}`));
 
 const crumbs = computed(() => [
-  { label: '首页', href: '/' },
+  { label: t('breadcrumb.home'), href: localePath('/') },
   ...breadcrumb.value.map((item, index) => ({
     label: item.name || item.code,
-    href: index === breadcrumb.value.length - 1 ? undefined : channelHref(item),
+    href:
+      index === breadcrumb.value.length - 1 ? undefined : channelUrl(item),
   })),
 ]);
 
@@ -82,7 +86,12 @@ const seo = computed<Record<string, any>>(() => channel.value?.seo || {});
 const siteSeo = computed<Record<string, any>>(() => site.value?.seo || {});
 const title = computed(
   () =>
-    String(seo.value.title || channel.value?.name || site.value?.name || '栏目')
+    String(
+      seo.value.title ||
+        channel.value?.name ||
+        site.value?.name ||
+        t('channel.fallback')
+    )
 );
 
 useSeoMeta({
@@ -103,14 +112,14 @@ useSeoMeta({
     <SiteBreadcrumb :items="crumbs" />
 
     <header class="channel-head">
-      <span class="kicker">栏目</span>
+      <span class="kicker">{{ t('channel.kicker') }}</span>
       <h1 tabindex="-1">{{ channel?.name || channel?.code }}</h1>
       <p v-if="seo.description" class="dek">{{ seo.description }}</p>
-      <nav v-if="children.length" class="channel-subnav" aria-label="子栏目">
+      <nav v-if="children.length" class="channel-subnav" :aria-label="t('nav.children')">
         <NuxtLink
           v-for="child in children"
           :key="child.id"
-          :to="channelHref(child)"
+          :to="channelUrl(child)"
         >
           {{ child.name || child.code }}
         </NuxtLink>
@@ -128,16 +137,19 @@ useSeoMeta({
         :page="pagination.page"
         :pages="pagination.pages"
         :path="pagePath"
-        :query="{ lang: String(route.query.lang || '') }"
       />
     </div>
 
-    <EmptyState v-else title="该栏目暂无内容" description="可以看看其他栏目。">
+    <EmptyState
+      v-else
+      :title="t('channel.emptyTitle')"
+      :description="t('channel.emptyDesc')"
+    >
       <div class="chips" style="justify-content: center; border-top: 0">
         <NuxtLink
           v-for="item in siblings"
           :key="item.id"
-          :to="channelHref(item)"
+          :to="channelUrl(item)"
           class="chip"
         >
           {{ item.name || item.code }}

@@ -3,10 +3,11 @@ import { Column, Entity, Index } from 'typeorm';
 
 /**
  * CMS 文章翻译（含正文/SEO/扩展值）
+ * 同一站点 + 语言下 slug 必须唯一，避免详情路由随机命中。
  */
 @Entity('cms_article_lang')
 @Index(['articleId', 'lang'], { unique: true })
-@Index(['siteId', 'lang', 'slug'])
+@Index(['siteId', 'lang', 'slug'], { unique: true })
 export class CmsArticleLangEntity extends BaseEntity {
   @Index()
   @Column({ comment: '文章ID' })

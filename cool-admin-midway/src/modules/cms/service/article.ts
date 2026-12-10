@@ -41,6 +41,9 @@ const TRANSITIONS: Record<
   backToDraft: { from: [1, 4], to: 0, label: '退回草稿' },
 };
 
+/** slug 合法字符 */
+const SLUG_RE = /^[a-z0-9-]{1,120}$/;
+
 /**
  * CMS 文章服务（主表结构 + 多语言翻译 + 状态机 + 分发 + 版本）
  */
@@ -108,6 +111,9 @@ export class CmsArticleService extends BaseService {
       articleId = Number(saved.id);
     }
 
+    // 先校验 slug：同站点 + 同语言下不允许重复，否则详情路由会随机命中
+    await this.assertLangSlugs(siteId, articleId, langs);
+
     await upsertLangs(
       this.articleLangEntity,
       { articleId },
@@ -118,7 +124,7 @@ export class CmsArticleService extends BaseService {
         lang,
         title: v.title,
         subtitle: v.subtitle,
-        slug: v.slug,
+        slug: v.slug ? String(v.slug).trim().toLowerCase() : v.slug,
         summary: v.summary,
         content:
           v.contentFormat === 'HTML' || !v.contentFormat
@@ -132,6 +138,37 @@ export class CmsArticleService extends BaseService {
     );
     await this.cacheService.bump(siteId);
     return articleId;
+  }
+
+  /**
+   * 校验各语言 slug 的格式与唯一性（同站点 + 同语言）
+   */
+  private async assertLangSlugs(
+    siteId: number,
+    articleId: number,
+    langs: Record<string, any> | null
+  ): Promise<void> {
+    if (!langs || typeof langs !== 'object') {
+      return;
+    }
+    for (const lang of Object.keys(langs)) {
+      const raw = langs[lang] && langs[lang].slug;
+      if (!raw) continue;
+      const slug = String(raw).trim().toLowerCase();
+      if (!SLUG_RE.test(slug)) {
+        throw new CoolCommException(
+          `语言 ${lang} 的 URL 别名「${slug}」不合法，仅支持小写字母、数字与短横线（≤120 字符）`
+        );
+      }
+      const exist = await this.articleLangEntity.findOne({
+        where: { siteId, lang, slug },
+      });
+      if (exist && Number(exist.articleId) !== Number(articleId)) {
+        throw new CoolCommException(
+          `语言 ${lang} 的 URL 别名「${slug}」已被文章 #${exist.articleId} 占用`
+        );
+      }
+    }
   }
 
   /**
@@ -326,6 +363,70 @@ export class CmsArticleService extends BaseService {
   }
 
   /**
+   * 审核工作台-待审队列
+   * 与 page() 的差别：默认只看「待审核」，并限制单页上限，供批量维度使用。
+   */
+  async reviewQueue(query: any): Promise<any> {
+    const q: any = { ...(query || {}) };
+    if (q.status === undefined || q.status === '' || q.status === null) {
+      q.status = CMS_ARTICLE_STATUS.PENDING;
+    }
+    q.page = Math.max(1, Number(q.page) || 1);
+    q.size = Math.min(100, Math.max(1, Number(q.size) || 20));
+    return this.page(q);
+  }
+
+  /**
+   * 各状态文章数（工作台 tab 角标）
+   */
+  async reviewStats(): Promise<Record<number, number>> {
+    const qb = this.articleEntity
+      .createQueryBuilder('a')
+      .select('a.status', 'status')
+      .addSelect('COUNT(1)', 'count')
+      .groupBy('a.status');
+    await this.siteService.applySitePermission(qb, this.baseCtx, 'a');
+    const rows = await qb.getRawMany();
+    const map: Record<number, number> = {};
+    rows.forEach(row => {
+      map[Number(row.status)] = Number(row.count);
+    });
+    return map;
+  }
+
+  /**
+   * 批量审核：逐条走状态机，单条失败不影响其它条，返回逐条结果供前端提示。
+   * 不在这里手写 update，避免绕开版本快照与缓存失效。
+   */
+  async batchReview(
+    ids: number[],
+    action: string,
+    payload: any,
+    ctx: any
+  ): Promise<any> {
+    const list = (ids || []).map(id => Number(id)).filter(id => !!id);
+    if (!list.length) {
+      throw new CoolCommException('请选择要处理的文章');
+    }
+    // 审核备注既可能是 reviewRemark（审核场景），也可能是 remark（通用），版本快照里统一记 remark
+    const body = {
+      ...(payload || {}),
+      remark: (payload && (payload.remark ?? payload.reviewRemark)) || null,
+    };
+    const failed: { id: number; message: string }[] = [];
+    let success = 0;
+    for (const id of list) {
+      try {
+        await this.transition(id, action, body, ctx);
+        success += 1;
+      } catch (e: any) {
+        failed.push({ id, message: e && e.message ? e.message : String(e) });
+      }
+    }
+    return { total: list.length, success, failed };
+  }
+
+  /**
    * 版本列表
    */
   async versions(id: number, ctx: any): Promise<any[]> {
@@ -454,12 +555,15 @@ export class CmsArticleService extends BaseService {
   }
 
   /**
-   * 删除文章：主表软删除 + 翻译/分发硬删除
+   * 删除文章：主表软删除 + 翻译/分发/版本清理
    */
   async delete(ids: any): Promise<void> {
     const list = Array.isArray(ids) ? ids : [ids];
     await super.delete(list);
     await this.articleLangEntity.delete({ articleId: In(list as number[]) });
     await this.articleSiteEntity.delete({ articleId: In(list as number[]) });
+    await this.articleVersionEntity.delete({
+      articleId: In(list as number[]),
+    });
   }
 }

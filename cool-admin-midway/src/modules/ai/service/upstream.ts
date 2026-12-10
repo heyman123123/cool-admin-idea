@@ -321,6 +321,34 @@ export class AiUpstreamService {
 
     // 1) 先发起上游请求（responseType=stream 在收到响应头时即 resolve），
     //    首字节前失败在此抛出，此时尚未向客户端写任何内容，网关可换渠道。
+    // 客户端断开时中止上游：否则上游还在生成、还在计费，钱照扣但收不到
+    const controller = new AbortController();
+    let clientGone = false;
+    const onClientClose = () => {
+      if (ctx?.res?.writableEnded) {
+        return;
+      }
+      clientGone = true;
+      try {
+        controller.abort();
+      } catch {
+        // 忽略
+      }
+      try {
+        response?.data?.destroy();
+      } catch {
+        // 忽略
+      }
+    };
+    if (ctx?.res?.once) {
+      ctx.res.once('close', onClientClose);
+    }
+    const cleanup = () => {
+      if (ctx?.res?.off) {
+        ctx.res.off('close', onClientClose);
+      }
+    };
+
     let response: any;
     try {
       response = await axios.request({
@@ -333,8 +361,15 @@ export class AiUpstreamService {
         maxBodyLength: Infinity,
         maxContentLength: Infinity,
         validateStatus: () => true,
+        signal: controller.signal,
       });
     } catch (e) {
+      cleanup();
+      if (clientGone) {
+        throw new AiGatewayError('AI_UPSTREAM_ERROR', '客户端已断开连接', 499, {
+          clientAborted: true,
+        });
+      }
       this.toGatewayError(e);
     }
 
@@ -364,6 +399,7 @@ export class AiUpstreamService {
         }
         settled = true;
         stopHeartbeat();
+        cleanup();
         const usage = normalizeUsage(rawUsage, body, completionText);
         if (firstTokenMs < 0) {
           firstTokenMs = Date.now() - started;
@@ -387,6 +423,7 @@ export class AiUpstreamService {
         }
         settled = true;
         stopHeartbeat();
+        cleanup();
         const usage = normalizeUsage(rawUsage, body, completionText);
         try {
           onUsage && onUsage(usage);
@@ -478,6 +515,11 @@ export class AiUpstreamService {
       });
 
       stream.on('error', (err: any) => {
+        // 客户端主动断开：不再往死连接写错误帧，按已完成收尾（用量仍被记录）
+        if (clientGone) {
+          finalize();
+          return;
+        }
         failAfterFirstByte(err);
       });
     });

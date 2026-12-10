@@ -5,14 +5,14 @@
 			class="mb-3"
 			type="warning"
 			:closable="false"
-			title="语言字典未配置，请到系统管理 → 字典管理维护 cms_lang"
+			:title="$t('语言字典未配置，请到系统管理 → 字典管理维护 cms_lang')"
 		/>
 		<cl-row>
 			<cl-refresh-btn />
 			<cl-add-btn />
 			<cl-multi-delete-btn />
 			<cl-flex1 />
-			<cl-search-key placeholder="搜索站点名称 / 标识" />
+			<cl-search-key :placeholder="$t('搜索站点名称 / 标识')" />
 		</cl-row>
 
 		<cl-row>
@@ -33,6 +33,7 @@ defineOptions({ name: 'cms-site' });
 
 import { useCrud, useTable, useUpsert } from '@cool-vue/crud';
 import { useCool } from '/@/cool';
+import { t } from '/@/plugins/i18n';
 import { useCmsLang } from '../hooks/use-cms-lang';
 
 const { service } = useCool();
@@ -41,18 +42,18 @@ const api = (service as any).cms.site;
 const { langOptions, isEmpty, fallbackOf } = useCmsLang();
 
 const statusOptions = [
-	{ label: '禁用', value: 0 },
-	{ label: '启用', value: 1 }
+	{ label: t('禁用'), value: 0 },
+	{ label: t('启用'), value: 1 }
 ];
 
 const Table = useTable({
 	columns: [
 		{ type: 'selection' },
-		{ label: '站点名称', prop: 'name', minWidth: 160 },
-		{ label: '站点标识', prop: 'code', minWidth: 140 },
-		{ label: '绑定域名', prop: 'domain', minWidth: 180 },
+		{ label: t('站点名称'), prop: 'name', minWidth: 160 },
+		{ label: t('站点标识'), prop: 'code', minWidth: 140 },
+		{ label: t('绑定域名'), prop: 'domain', minWidth: 180 },
 		{
-			label: '默认语言',
+			label: t('默认语言'),
 			prop: 'defaultLang',
 			// cl-table 列 dict 不接受 computed（内部 cloneDeep 会定格空数组），
 			// 这里用 formatter 在渲染时实时查字典，字典刷新后自动跟随。
@@ -62,15 +63,15 @@ const Table = useTable({
 			},
 			width: 120
 		},
-		{ label: '主题', prop: 'theme', minWidth: 120 },
+		{ label: t('主题'), prop: 'theme', minWidth: 120 },
 		{
-			label: '状态',
+			label: t('状态'),
 			prop: 'status',
 			dict: statusOptions,
 			width: 100
 		},
-		{ label: '排序', prop: 'orderNum', width: 90, sortable: 'desc' },
-		{ label: '创建时间', prop: 'createTime', minWidth: 170 },
+		{ label: t('排序'), prop: 'orderNum', width: 90, sortable: 'desc' },
+		{ label: t('创建时间'), prop: 'createTime', minWidth: 170 },
 		{ type: 'op', width: 160, buttons: ['edit', 'delete'] }
 	]
 });
@@ -79,19 +80,19 @@ const Upsert = useUpsert({
 	dialog: { width: '640px' },
 	items: [
 		{
-			label: '站点名称',
+			label: t('站点名称'),
 			prop: 'name',
 			required: true,
 			component: { name: 'el-input' }
 		},
 		{
-			label: '站点标识',
+			label: t('站点标识'),
 			prop: 'code',
 			required: true,
 			component: { name: 'el-input' }
 		},
 		{
-			label: '绑定域名',
+			label: t('绑定域名'),
 			prop: 'domain',
 			component: { name: 'el-input' }
 		},
@@ -101,13 +102,13 @@ const Upsert = useUpsert({
 			component: { name: 'cl-upload', props: { limit: 1 } }
 		},
 		{
-			label: '默认语言',
+			label: t('默认语言'),
 			prop: 'defaultLang',
 			value: 'zh-cn',
 			component: { name: 'cl-select', props: { options: langOptions } }
 		},
 		{
-			label: '启用语言',
+			label: t('启用语言'),
 			prop: 'langs',
 			component: {
 				name: 'cl-select',
@@ -115,32 +116,36 @@ const Upsert = useUpsert({
 			}
 		},
 		{
-			label: '主题模板',
+			label: t('主题模板'),
 			prop: 'theme',
 			component: { name: 'el-input' }
 		},
 		{
-			label: '站点SEO',
+			label: t('站点SEO'),
 			prop: 'seo',
 			component: {
 				name: 'el-input',
-				props: { type: 'textarea', rows: 3, placeholder: 'JSON，如 {"title":"xx"}' }
+				props: {
+					type: 'textarea',
+					rows: 3,
+					placeholder: t('JSON 格式的 SEO 配置')
+				}
 			}
 		},
 		{
-			label: '状态',
+			label: t('状态'),
 			prop: 'status',
 			value: 1,
 			component: { name: 'cl-select', props: { options: statusOptions } }
 		},
 		{
-			label: '排序',
+			label: t('排序'),
 			prop: 'orderNum',
 			value: 1,
 			component: { name: 'el-input-number', props: { min: 1 } }
 		},
 		{
-			label: '备注',
+			label: t('备注'),
 			prop: 'remark',
 			component: { name: 'el-input', props: { type: 'textarea', rows: 3 } }
 		}
@@ -162,5 +167,8 @@ const Upsert = useUpsert({
 	}
 });
 
-const Crud = useCrud({ service: api });
+// cl-crud 首次挂载不会自动请求，必须显式 refresh，否则首屏列表为空（BUG-6）
+const Crud = useCrud({ service: api }, app => {
+	app.refresh();
+});
 </script>

@@ -14,6 +14,14 @@ import { AiGatewayError, toOpenAIError } from '../utils/openai-error';
 import { estimateMessagesTokens, estimateTokens } from '../utils/tokens';
 
 /** 内存兜底 usage（无上游 usage 且未估算时的零值） */
+/** 请求体上限：2MB（含历史上下文） */
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+/** 单次请求消息条数上限 */
+const MAX_MESSAGES = 200;
+/** 单条消息字符数上限 */
+const MAX_MESSAGE_CHARS = 200_000;
+
+/** 内存兜底 usage（无上游 usage 且未估算时的零值） */
 const EMPTY_USAGE: NormalizedUsage = {
   prompt_tokens: 0,
   completion_tokens: 0,
@@ -66,6 +74,21 @@ interface UsageRecordOptions {
   clientIp?: string;
   /** 测试调用（渠道探活 / X-AI-Test） */
   isTest?: boolean;
+}
+
+/**
+ * 本机/内网地址判定：仅这类来源才允许信任 X-Forwarded-For。
+ * 防止客户端伪造 XFF 绕过 IP 白名单。
+ */
+function isPrivateAddress(ip: string): boolean {
+  const s = String(ip || '').replace(/^::ffff:/, '');
+  if (!s) return false;
+  if (s === '::1' || s === 'localhost') return true;
+  if (/^127\./.test(s)) return true;
+  if (/^10\./.test(s)) return true;
+  if (/^192\.168\./.test(s)) return true;
+  if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(s)) return true;
+  return false;
 }
 
 /**
@@ -193,6 +216,8 @@ export class AiGatewayService {
     const ak = await this.authenticate(ctx);
     // 列表接口只做 IP/配额级权限（模型名传空，跳过模型白名单）
     await this.keyService.checkPermission(ak, '', this.clientIp(ctx));
+    // 列表接口同样计入 RPM/RPD，避免被无限刷
+    await this.rateLimitService.check(ak, 0);
 
     const rows = await this.modelEntity.find({
       where: { status: 1, isPublic: 1 },
@@ -327,16 +352,64 @@ export class AiGatewayService {
     if (ctx && typeof ctx.set === 'function') {
       ctx.set('X-Request-Id', requestId);
     }
+    this.assertRequestWithinLimits(ctx, body);
     const ak = await this.authenticate(ctx);
     if (modelName) {
       await this.resolveModel(modelName);
       await this.keyService.checkPermission(ak, modelName, this.clientIp(ctx));
-      await this.rateLimitService.check(ak, this.estimatePromptTokens(body));
+      const estimate = this.estimatePromptTokens(body);
+      await this.rateLimitService.check(ak, estimate);
+      // 原子预占配额，避免并发请求同时通过检查后超卖
+      // 预占 = prompt 估算 + 输出预算，避免按极小的 prompt 值预占导致配额形同虚设
+      const reserved = await this.keyService.reserveTokens(
+        ak,
+        estimate + this.outputBudgetOf(body)
+      );
+      (ak as any).__reserved = reserved;
     } else {
       await this.keyService.checkPermission(ak, '', this.clientIp(ctx));
     }
     await this.rateLimitService.acquire(ak.id);
     return { ak, requestId, isTest: this.isTestRequest(ctx) };
+  }
+
+  /**
+   * 请求体基本防护：消息条数、单条内容长度、整体体积上限。
+   * 目的是挡住超大 body 打爆内存，以及用超长上下文刷成本的请求。
+   */
+  private assertRequestWithinLimits(ctx: any, body: any): void {
+    const rawLength = Number(
+      (ctx && ctx.request && ctx.request.header &&
+        ctx.request.header['content-length']) ||
+        (ctx && ctx.headers && ctx.headers['content-length']) ||
+        0
+    );
+    if (rawLength > MAX_BODY_BYTES) {
+      throw new AiGatewayError(
+        'AI_INVALID_REQUEST',
+        `请求体过大（上限 ${Math.floor(MAX_BODY_BYTES / 1024 / 1024)}MB）`,
+        413
+      );
+    }
+    if (body && Array.isArray(body.messages)) {
+      if (body.messages.length > MAX_MESSAGES) {
+        throw new AiGatewayError(
+          'AI_INVALID_REQUEST',
+          `消息条数过多（上限 ${MAX_MESSAGES} 条）`,
+          400
+        );
+      }
+      for (const msg of body.messages) {
+        const content = msg && msg.content;
+        if (typeof content === 'string' && content.length > MAX_MESSAGE_CHARS) {
+          throw new AiGatewayError(
+            'AI_INVALID_REQUEST',
+            `单条消息过长（上限 ${MAX_MESSAGE_CHARS} 字符）`,
+            400
+          );
+        }
+      }
+    }
   }
 
   /** 非流式 chat 主路径（含兜底换渠道） */
@@ -419,10 +492,14 @@ export class AiGatewayService {
           clientIp,
           isTest,
         });
-        await this.safeAddUsedTokens(ak.id, res.usage);
+        await this.safeSettle(ak, res.usage);
         return res.data;
       } catch (e: any) {
         lastErr = e;
+        // 4xx（参数错、鉴权错等）是调用方侧问题，换渠道只会放大成本，直接透传
+        if (!this.isRetryable(e)) {
+          break;
+        }
         await this.safeReportFail(channel.id);
         exclude.push(Number(channel.id));
         attempt += 1;
@@ -451,6 +528,7 @@ export class AiGatewayService {
       clientIp,
       isTest,
     });
+    await this.safeSettleFailure(ak, promptTokens);
     throw lastErr || AiGatewayError.upstream(`模型 ${modelName} 暂无可用渠道`);
   }
 
@@ -510,11 +588,10 @@ export class AiGatewayService {
           clientIp,
           isTest,
         });
-        await this.safeAddUsedTokens(ak.id, res.usage);
+        await this.safeSettle(ak, res.usage);
         // 流已正常结束（data: [DONE] 已写）
         return undefined;
       } catch (e: any) {
-        await this.safeReportFail(channel.id);
         if (e && e.data && e.data.afterFirstByte) {
           // 响应头已发、错误帧已写：不能换渠道，只记一次失败用量
           await this.safeRecord({
@@ -535,6 +612,10 @@ export class AiGatewayService {
           return undefined;
         }
         lastErr = e;
+        if (!this.isRetryable(e)) {
+          break;
+        }
+        await this.safeReportFail(channel.id);
         exclude.push(Number(channel.id));
         attempt += 1;
         if (!failover || attempt > maxRetry) {
@@ -561,6 +642,7 @@ export class AiGatewayService {
       clientIp,
       isTest,
     });
+    await this.safeSettleFailure(ak, this.estimatePromptTokens(body));
     throw lastErr || AiGatewayError.upstream(`模型 ${modelName} 暂无可用渠道`);
   }
 
@@ -607,19 +689,38 @@ export class AiGatewayService {
     return undefined;
   }
 
-  /** 客户端 IP（优先 X-Forwarded-For 首段） */
+  /**
+   * 客户端 IP
+   * 只有直连方是本机/内网（通常是 ingress、nginx）时才信任 X-Forwarded-For，
+   * 否则一律取 socket 地址，避免伪造头绕过 IP 白名单。
+   * 可用 AI_TRUSTED_PROXIES 显式列出可信代理（逗号分隔，支持 *）。
+   */
   private clientIp(ctx: any): string {
-    const xff = this.getHeader(ctx, 'x-forwarded-for');
-    if (xff) {
-      return String(xff).split(',')[0].trim();
-    }
-    if (!ctx) return '';
-    const ip =
-      ctx.ip ||
-      (ctx.request && ctx.request.ip) ||
-      (ctx.req && ctx.req.socket && ctx.req.socket.remoteAddress) ||
+    const remote =
+      (ctx && ctx.req && ctx.req.socket && ctx.req.socket.remoteAddress) ||
+      (ctx && ctx.ip) ||
+      (ctx && ctx.request && ctx.request.ip) ||
       '';
-    return String(ip || '');
+    const addr = String(remote || '').replace(/^::ffff:/, '');
+
+    const rawTrusted = process.env.AI_TRUSTED_PROXIES || '';
+    const trusted = rawTrusted
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    const trustedProxy =
+      trusted.length > 0
+        ? trusted.some(p => p === '*' || p === addr)
+        : isPrivateAddress(addr);
+
+    if (trustedProxy) {
+      const xff = this.getHeader(ctx, 'x-forwarded-for');
+      if (xff) {
+        const first = String(xff).split(',')[0].trim();
+        if (first) return first.replace(/^::ffff:/, '');
+      }
+    }
+    return addr;
   }
 
   /** 取请求里的模型名（chat/embeddings/image 用 body.model；audio 兼容表单字段） */
@@ -655,17 +756,51 @@ export class AiGatewayService {
 
   /**
    * 对外模型名 → 渠道真实模型名。
-   * 约定：渠道 models 为上游真实模型名数组；命中则用原名，仅一个则用唯一真实名，
-   * 多个且未命中时取首个（无独立映射表时的最佳努力，渠道池已按逻辑模型聚合）。
+   * 优先级：渠道 extraConfig.modelMap 显式映射 → models 里同名 → 渠道只有一个模型。
+   * 都没有时**抛错**而不是猜一个：静默路由到别的模型会让客户拿到错误结果却不报错。
    */
   private resolveUpstreamModel(
     channel: AiChannelEntity,
     logical: string
   ): string {
+    const mapped = this.readModelMap(channel);
+    if (mapped[logical]) {
+      return mapped[logical];
+    }
     const list = this.parseStringArray(channel && channel.models);
-    if (list.length === 0) return logical;
     if (list.includes(logical)) return logical;
-    return list[0];
+    if (list.length === 1) return list[0];
+    throw AiGatewayError.upstream(
+      `渠道「${channel && channel.name}」缺少 ${logical} 的模型映射，请在渠道 extraConfig.modelMap 中配置`
+    );
+  }
+
+  /** 解析渠道 extraConfig.modelMap：{ "对外模型名": "上游模型名" } */
+  private readModelMap(channel: AiChannelEntity): Record<string, string> {
+    const raw = channel && (channel as any).extraConfig;
+    if (!raw) return {};
+    try {
+      const conf = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      const map = conf && conf.modelMap;
+      if (!map || typeof map !== 'object') return {};
+      const out: Record<string, string> = {};
+      for (const key of Object.keys(map)) {
+        const value = map[key];
+        if (typeof value === 'string' && value) out[String(key)] = value;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  }
+
+  /** 输出预算：优先取请求的 max_tokens，否则按 1024 兜底 */
+  private outputBudgetOf(body: any): number {
+    const raw = Number(body && (body.max_tokens ?? body.max_completion_tokens));
+    if (Number.isFinite(raw) && raw > 0) {
+      return Math.min(Math.trunc(raw), 32000);
+    }
+    return 1024;
   }
 
   /** 估算本次请求 prompt token（用于配额/限流预判） */
@@ -758,6 +893,15 @@ export class AiGatewayService {
     return Number(route.failover) === 1;
   }
 
+  /**
+   * 是否值得换渠道重试：只对限流（429）与服务端/网络错误（5xx）兜底。
+   * 4xx 是调用方参数/权限问题，换渠道无意义且会放大上游成本。
+   */
+  private isRetryable(e: any): boolean {
+    const status = toOpenAIError(e).status;
+    return status === 429 || status >= 500;
+  }
+
   private errMsg(e: any): string {
     const msg = (e && (e.message || e.msg)) || '上游服务异常';
     return String(msg).slice(0, 500);
@@ -821,6 +965,47 @@ export class AiGatewayService {
     }
     const v = String(raw).trim().toLowerCase();
     return v === '1' || v === 'true' || v === 'yes';
+  }
+
+  /**
+   * 结算配额：预占过就多退少补，没预占（不限配额）就按实际累加。
+   * 结算后清掉预占标记，避免重复结算。
+   */
+  private async safeSettle(
+    ak: AiApiKeyEntity,
+    usage?: NormalizedUsage | null
+  ): Promise<void> {
+    try {
+      const reserved = Number((ak as any).__reserved) || 0;
+      const total = usage ? Number(usage.total_tokens) || 0 : 0;
+      (ak as any).__reserved = 0;
+      if (reserved > 0) {
+        await this.keyService.settleTokens(ak.id, reserved, total);
+      } else if (total > 0) {
+        await this.keyService.addUsedTokens(ak.id, total);
+      }
+    } catch {
+      // 计量异常不影响响应
+    }
+  }
+
+  /**
+   * 失败结算：按 prompt 估算退掉多余的预占，避免失败请求把配额永久吃掉。
+   */
+  private async safeSettleFailure(
+    ak: AiApiKeyEntity,
+    fallbackTokens: number
+  ): Promise<void> {
+    try {
+      const reserved = Number((ak as any).__reserved) || 0;
+      if (!reserved) {
+        return;
+      }
+      (ak as any).__reserved = 0;
+      await this.keyService.settleTokens(ak.id, reserved, fallbackTokens || 0);
+    } catch {
+      // 忽略
+    }
   }
 
   /** 原子累加已用 token（配额统计）；异常吞掉 */

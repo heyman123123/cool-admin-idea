@@ -35,9 +35,24 @@ const CODE_RE = /^[a-z0-9][a-z0-9-]{0,49}$/;
 
 function domainMap(event: any): Record<string, string> {
   try {
-    const raw = String(useRuntimeConfig(event).siteDomains || '{}');
-    const map = JSON.parse(raw);
-    return map && typeof map === 'object' ? map : {};
+    const conf: any = useRuntimeConfig(event).siteDomains;
+    // Nitro 会把形如 JSON 的环境变量自动反序列化成对象，
+    // 因此这里既要兼容字符串，也要兼容已经解析好的对象。
+    const map =
+      conf && typeof conf === 'object'
+        ? conf
+        : JSON.parse(String(conf || '{}'));
+    if (!map || typeof map !== 'object') {
+      return {};
+    }
+    const out: Record<string, string> = {};
+    for (const key of Object.keys(map)) {
+      const value = map[key];
+      if (typeof value === 'string' && value) {
+        out[String(key).toLowerCase()] = value;
+      }
+    }
+    return out;
   } catch {
     return {};
   }
@@ -49,8 +64,21 @@ function normalizeHost(host: string): string {
     .replace(/:\d+$/, '');
 }
 
-/** 站点解析优先级：域名映射 → ?site= → x-site-code → 站点 cookie → 404（不兜底默认站点）。 */
+/**
+ * 站点解析优先级：**绑定域名 → ?site= → x-site-code → 站点 cookie → 404**。
+ *
+ * 域名优先是安全要求：生产环境不允许用 query 覆盖域名绑定，否则任意人可通过
+ * `?site=xxx` 串站并污染缓存/SEO。`?site=` 仅作为本地开发与预览兜底。
+ */
 export function resolveSiteCode(event: any): string | null {
+  const host = getHeader(event, 'host') || '';
+  const map = domainMap(event);
+  const candidates = [String(host).toLowerCase(), normalizeHost(host)];
+  for (const item of candidates) {
+    const code = map[item];
+    if (code && CODE_RE.test(code)) return code;
+  }
+
   const query = getQuery(event);
   if (query.site && CODE_RE.test(String(query.site))) {
     return String(query.site);
@@ -63,13 +91,6 @@ export function resolveSiteCode(event: any): string | null {
   if (cookieCode && CODE_RE.test(cookieCode)) {
     return cookieCode;
   }
-  const host = getHeader(event, 'host') || '';
-  const map = domainMap(event);
-  const candidates = [String(host).toLowerCase(), normalizeHost(host)];
-  for (const item of candidates) {
-    const code = map[item];
-    if (code && CODE_RE.test(code)) return code;
-  }
   return null;
 }
 
@@ -77,13 +98,21 @@ export async function resolveSite(event: any): Promise<SiteInfo> {
   if (event.context.__site) return event.context.__site as SiteInfo;
   const code = resolveSiteCode(event);
   if (!code) {
-    throw createError({ statusCode: 404, statusMessage: '站点不存在或已停用' });
+    throw createError({
+      statusCode: 404,
+      statusMessage: tServer(event, 'site.notFound', '站点不存在或已停用'),
+      data: { scope: 'site' },
+    });
   }
   const cacheKey = `site:${code}`;
   const cached = cacheGet<SiteInfo | { notFound: true }>(cacheKey);
   if (cached) {
     if ((cached as any).notFound) {
-      throw createError({ statusCode: 404, statusMessage: '站点不存在或已停用' });
+      throw createError({
+        statusCode: 404,
+        statusMessage: tServer(event, 'site.notFound', '站点不存在或已停用'),
+        data: { scope: 'site' },
+      });
     }
     bumpStat('cacheHit');
     event.context.__site = cached;
@@ -95,10 +124,17 @@ export async function resolveSite(event: any): Promise<SiteInfo> {
   });
   if (!result.ok || !result.data) {
     if (result.status === 502 || result.status === 503) {
-      throw createError({ statusCode: 503, statusMessage: '站点服务暂不可用' });
+      throw createError({
+        statusCode: 503,
+        statusMessage: tServer(event, 'site.unavailable', '站点服务暂不可用'),
+      });
     }
     cacheSet(cacheKey, { notFound: true }, NEGATIVE_TTL_MS);
-    throw createError({ statusCode: 404, statusMessage: '站点不存在或已停用' });
+    throw createError({
+      statusCode: 404,
+      statusMessage: tServer(event, 'site.notFound', '站点不存在或已停用'),
+      data: { scope: 'site' },
+    });
   }
   const site = result.data;
   cacheSet(cacheKey, site, SITE_TTL_MS);
@@ -115,12 +151,31 @@ export async function resolveSite(event: any): Promise<SiteInfo> {
   return site;
 }
 
+/**
+ * 从 URL 前缀读取语言：`/en/xxx` → `en`，`/xxx` → 默认语言。
+ * 前缀策略（prefix_except_default）下这是语言的唯一权威来源，query/cookie 只做兜底。
+ */
+export function pathLang(event: any, langs: string[]): string {
+  const pathname = String(getRequestURL(event).pathname || '/');
+  const segment = pathname.split('/')[1] || '';
+  const code = segment.toLowerCase();
+  return code && langs.includes(code) ? code : '';
+}
+
 export function resolveLang(event: any, site: SiteInfo): string {
   const langs = site.langs && site.langs.length ? site.langs : [site.defaultLang];
   const query = getQuery(event);
   const cookieLang = getCookie(event, LANG_COOKIE);
   let lang = site.defaultLang;
-  if (query.lang && langs.includes(String(query.lang))) {
+  const prefix = pathLang(event, langs);
+  if (prefix) {
+    lang = prefix;
+    setCookie(event, LANG_COOKIE, lang, {
+      path: '/',
+      sameSite: 'lax',
+      maxAge: 365 * 24 * 3600,
+    });
+  } else if (query.lang && langs.includes(String(query.lang))) {
     lang = String(query.lang);
     setCookie(event, LANG_COOKIE, lang, {
       path: '/',
@@ -130,6 +185,8 @@ export function resolveLang(event: any, site: SiteInfo): string {
   } else if (cookieLang && langs.includes(cookieLang)) {
     lang = cookieLang;
   }
+  // 供 SSR 期间的其他 composable/中间件读取，避免重复解析
+  event.context.__lang = lang;
   return lang;
 }
 

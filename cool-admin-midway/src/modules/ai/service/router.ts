@@ -19,6 +19,11 @@ export interface AiRouteCandidate {
 export const CB_FAIL_THRESHOLD = 5;
 /** 熔断参数：打开后跳过窗口（60s） */
 export const CB_OPEN_MS = 60 * 1000;
+/** 半开探测租约：探测请求在该时间内有效，避免并发探测 */
+export const CB_PROBE_MS = 10 * 1000;
+/** 渠道状态：0 停用 / 1 启用 / 3 熔断中 */
+const CB_STATUS_NORMAL = 1;
+const CB_STATUS_OPEN = 3;
 /** 失败计数窗口（10 分钟无失败则自然清零） */
 export const CB_FAIL_WINDOW_MS = 10 * 60 * 1000;
 /** 延迟 EWMA 缓存 TTL（10 分钟） */
@@ -167,12 +172,34 @@ export class AiRouterService {
     });
   }
 
+  /** 半开探测标记 key（存在表示已有请求在探测） */
+  private probeKey(channelId: number): string {
+    return `ai:cb:probe:${channelId}`;
+  }
+
   /**
-   * 渠道是否处于熔断跳过窗口
+   * 渠道当前是否应被跳过（含半开放行）。
+   *
+   * - 无打开标记：正常参与
+   * - 打开且未到窗口：跳过
+   * - 已过窗口：只放行一个探测请求，其余继续跳过，避免雪崩式恢复
    */
   async isCircuitOpen(channelId: number): Promise<boolean> {
-    const opened = await this.midwayCache.get(this.openKey(channelId));
-    return !!opened;
+    const opened = await this.midwayCache.get<any>(this.openKey(channelId));
+    if (!opened) {
+      return false;
+    }
+    const openedAt = Number(opened && opened.openedAt) || 0;
+    if (openedAt && Date.now() - openedAt < CB_OPEN_MS) {
+      return true;
+    }
+    // 半开：抢到探测标记的请求放行，其余继续跳过
+    const probing = await this.midwayCache.get(this.probeKey(channelId));
+    if (probing) {
+      return true;
+    }
+    await this.midwayCache.set(this.probeKey(channelId), 1, CB_PROBE_MS);
+    return false;
   }
 
   /**
@@ -226,16 +253,19 @@ export class AiRouterService {
     if (!channelId) return;
     await this.midwayCache.del(this.failKey(channelId));
     await this.midwayCache.del(this.openKey(channelId));
+    await this.midwayCache.del(this.probeKey(channelId));
     if (typeof latencyMs === 'number' && latencyMs >= 0) {
       await this.recordLatency(channelId, latencyMs);
     }
-    // 恢复为正常（仅当当前非停用，避免把人工停用的渠道强行拉起）
+    // 只把「熔断中(3)」恢复为启用；停用(0)/维护等人工状态一律不覆盖
     const channel = await this.channelEntity.findOneBy({ id: channelId });
-    if (channel && Number(channel.status) !== 0) {
+    if (channel && Number(channel.status) === CB_STATUS_OPEN) {
       await this.channelEntity.update(channelId, {
-        status: 1,
+        status: CB_STATUS_NORMAL,
         failCount: 0,
       });
+    } else if (channel && Number(channel.failCount) !== 0) {
+      await this.channelEntity.update(channelId, { failCount: 0 });
     }
   }
 
@@ -258,7 +288,7 @@ export class AiRouterService {
       await this.midwayCache.set(
         this.openKey(channelId),
         { openedAt: Date.now(), failCount: next },
-        CB_OPEN_MS
+        CB_OPEN_MS + CB_PROBE_MS
       );
       await this.channelEntity.update(channelId, {
         status: 3, // 熔断中

@@ -15,14 +15,31 @@ export default defineEventHandler(async (event) => {
   const email = String(body?.email || '').trim().toLowerCase();
   const password = String(body?.password || '');
   if (!username) {
-    throw createError({ statusCode: 400, statusMessage: '请输入用户名' });
+    throw createError({
+      statusCode: 400,
+      statusMessage: tServer(event, 'auth.usernameRequired', '请输入用户名'),
+    });
   }
   if (!phone && !email) {
-    throw createError({ statusCode: 400, statusMessage: '手机号与邮箱至少填写一项' });
+    throw createError({
+      statusCode: 400,
+      statusMessage: tServer(
+        event,
+        'auth.phoneOrEmailRequired',
+        '手机号与邮箱至少填写一项'
+      ),
+    });
   }
   const passwordIssue = validatePassword(password);
   if (passwordIssue) {
-    throw createError({ statusCode: 400, statusMessage: passwordIssue });
+    throw createError({
+      statusCode: 400,
+      statusMessage: tServer(
+        event,
+        passwordIssue,
+        '密码长度至少 8 位，且同时包含字母和数字'
+      ),
+    });
   }
   const site = await resolveSite(event);
   const result = await backendRequest<AuthTokens & { member: SaasMember }>(
@@ -43,7 +60,8 @@ export default defineEventHandler(async (event) => {
   if (!result.ok || !result.data) {
     throw createError({
       statusCode: result.status === 502 ? 503 : result.status === 409 ? 409 : 400,
-      statusMessage: result.message || '注册失败，请稍后再试',
+      statusMessage:
+        result.message || tServer(event, 'auth.registerFailed', '注册失败，请稍后再试'),
     });
   }
   setAuthCookies(event, result.data);

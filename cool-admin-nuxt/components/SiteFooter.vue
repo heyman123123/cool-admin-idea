@@ -6,8 +6,10 @@ const props = withDefaults(
   { site: null, channels: () => [] }
 );
 
+const { t } = useI18n();
+const { channelUrl } = useCmsUrl();
 const year = new Date().getFullYear();
-const siteName = computed(() => props.site?.name || '内容站点');
+const siteName = computed(() => props.site?.name || t('common.siteFallback'));
 </script>
 
 <template>
@@ -17,17 +19,17 @@ const siteName = computed(() => props.site?.name || '内容站点');
         <div class="brand" style="font-size: 20px">{{ siteName }}</div>
         <p>© {{ year }} {{ siteName }}</p>
       </div>
-      <nav aria-label="页脚栏目导航">
+      <nav :aria-label="t('nav.footer')">
         <NuxtLink
           v-for="channel in channels"
           :key="channel.id"
-          :to="channelHref(channel)"
+          :to="channelUrl(channel)"
         >
           {{ channel.name || channel.code }}
         </NuxtLink>
       </nav>
       <div v-if="site?.langs?.length" class="meta">
-        语言：{{ site.langs.join(' / ') }}
+        {{ t('footer.languages', { langs: site.langs.join(' / ') }) }}
       </div>
     </div>
   </footer>

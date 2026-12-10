@@ -66,7 +66,90 @@ export class AiKeyService {
       this.markExpired(ak.id);
       throw AiGatewayError.invalidKey('API Key 已过期');
     }
+    // 记录最近使用时间（60s 内不重复写，避免热路径每次都 UPDATE）
+    this.touchLastUsed(ak.id);
     return ak;
+  }
+
+  /**
+   * 记录 Key 最近使用时间。
+   * 用条件更新把「是否该写」交给数据库判断，避免读改写与每次请求都写库。
+   */
+  private async touchLastUsed(keyId: number): Promise<void> {
+    try {
+      const now = moment().format('YYYY-MM-DD HH:mm:ss');
+      const cutoff = moment()
+        .subtract(60, 'seconds')
+        .format('YYYY-MM-DD HH:mm:ss');
+      await this.apikeyEntity
+        .createQueryBuilder()
+        .update(AiApiKeyEntity)
+        .set({ lastUsedTime: now as any })
+        .where('id = :id', { id: keyId })
+        .andWhere('(lastUsedTime IS NULL OR lastUsedTime < :cutoff)', { cutoff })
+        .execute();
+    } catch {
+      // 统计字段，写失败不影响请求
+    }
+  }
+
+  /**
+   * 预占 token 配额（原子）。
+   *
+   * 用条件 UPDATE 把「检查 + 占用」合成一条语句，避免并发请求同时通过检查后超卖。
+   * 不限配额（tokenQuota 为空或 <=0）时直接返回 0，调用方无需结算。
+   * @returns 预占的 token 数；0 表示该 Key 不限配额
+   */
+  async reserveTokens(
+    ak: AiApiKeyEntity,
+    estimate: number
+  ): Promise<number> {
+    const quota = this.toNullableNum(ak.tokenQuota);
+    if (quota === null || quota <= 0) {
+      return 0;
+    }
+    const reserved = Math.max(1, Math.trunc(Number(estimate) || 0));
+    const result = await this.apikeyEntity
+      .createQueryBuilder()
+      .update(AiApiKeyEntity)
+      .set({ usedTokens: () => 'usedTokens + :reserved' })
+      .setParameter('reserved', reserved)
+      .where('id = :id', { id: ak.id })
+      .andWhere('usedTokens + :reserved <= :quota', { quota })
+      .execute();
+    if (!result.affected) {
+      throw AiGatewayError.noPermission('该 Key 的 token 配额已用尽');
+    }
+    return reserved;
+  }
+
+  /**
+   * 结算配额：实际用量与预占量的差额多退少补。
+   * @param keyId Key id
+   * @param reserved reserveTokens 的返回值（0 表示未预占，跳过）
+   * @param actual 实际消耗 token
+   */
+  async settleTokens(
+    keyId: number,
+    reserved: number,
+    actual: number
+  ): Promise<void> {
+    const delta = Math.trunc(Number(actual) || 0) - Math.trunc(reserved || 0);
+    if (!reserved || delta === 0) {
+      return;
+    }
+    const qb = this.apikeyEntity.createQueryBuilder().update(AiApiKeyEntity);
+    if (delta > 0) {
+      qb.set({ usedTokens: () => 'usedTokens + :delta' }).setParameter(
+        'delta',
+        delta
+      );
+    } else {
+      qb.set({
+        usedTokens: () => 'GREATEST(usedTokens - :delta, 0)',
+      }).setParameter('delta', Math.abs(delta));
+    }
+    await qb.where('id = :id', { id: keyId }).execute();
   }
 
   /**

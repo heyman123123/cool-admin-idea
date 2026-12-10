@@ -4,6 +4,7 @@ import { InjectEntityModel } from '@midwayjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { CmsChannelEntity } from '../entity/channel';
 import { CmsChannelLangEntity } from '../entity/channel_lang';
+import { CmsArticleEntity } from '../entity/article';
 import { CmsSiteService } from './site';
 import { pickLang } from '../util/i18n';
 import { upsertLangs } from '../util/lang-upsert';
@@ -18,6 +19,9 @@ export class CmsChannelService extends BaseService {
 
   @InjectEntityModel(CmsChannelLangEntity)
   channelLangEntity: Repository<CmsChannelLangEntity>;
+
+  @InjectEntityModel(CmsArticleEntity)
+  articleEntity: Repository<CmsArticleEntity>;
 
   @Inject()
   siteService: CmsSiteService;
@@ -152,7 +156,33 @@ export class CmsChannelService extends BaseService {
    * 删除栏目：主表软删除 + 翻译表硬删除
    */
   async delete(ids: any): Promise<void> {
-    const list = Array.isArray(ids) ? ids : [ids];
+    const list = (Array.isArray(ids) ? ids : [ids])
+      .map(v => Number(v))
+      .filter(v => !isNaN(v));
+    if (!list.length) {
+      return;
+    }
+
+    // 存在子栏目时拒绝删除，避免 parentId 悬空
+    const children = await this.channelEntity.count({
+      where: { parentId: In(list) },
+    });
+    if (children > 0) {
+      throw new CoolCommException(
+        `选中的栏目下还有 ${children} 个子栏目，请先删除或移动子栏目`
+      );
+    }
+
+    // 存在引用该栏目的文章时拒绝删除，避免 article.channelId 悬空
+    const used = await this.articleEntity.count({
+      where: { channelId: In(list) },
+    });
+    if (used > 0) {
+      throw new CoolCommException(
+        `选中的栏目下还有 ${used} 篇文章，请先迁移或删除文章后再删除栏目`
+      );
+    }
+
     await super.delete(list);
     await this.channelLangEntity.delete({ channelId: In(list as number[]) });
   }

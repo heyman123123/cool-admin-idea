@@ -5,21 +5,21 @@
 			<!-- 顶栏 -->
 			<header class="ae-topbar">
 				<div class="ae-topbar-left">
-					<button class="ae-back" type="button" aria-label="返回列表" @click="editVisible = false">
+					<button class="ae-back" type="button" :aria-label="$t('返回列表')" @click="editVisible = false">
 						<el-icon><arrow-left /></el-icon>
 					</button>
 					<nav class="ae-crumb">
-						<span>内容管理</span>
+						<span>{{ $t('内容管理') }}</span>
 						<i>/</i>
-						<span>文章</span>
+						<span>{{ $t('文章') }}</span>
 						<i>/</i>
-						<b>{{ form.id ? '编辑文章' : '新建文章' }}</b>
+						<b>{{ form.id ? $t('编辑文章') : $t('新建文章') }}</b>
 					</nav>
 				</div>
 				<div class="ae-topbar-actions">
-					<el-button @click="editVisible = false">取消</el-button>
+					<el-button @click="editVisible = false">{{ $t('取消') }}</el-button>
 					<el-button type="primary" class="ae-primary" :loading="saving" @click="save">
-						保存
+						{{ $t('保存') }}
 					</el-button>
 				</div>
 			</header>
@@ -33,28 +33,28 @@
 							type="warning"
 							:closable="false"
 							style="margin-bottom: 12px"
-							title="语言字典未配置，请到系统管理 → 字典管理维护 cms_lang"
+							:title="$t('语言字典未配置，请到系统管理 → 字典管理维护 cms_lang')"
 						/>
 						<el-tabs v-model="activeLang" class="ae-lang-tabs">
 							<el-tab-pane v-for="l in displayLangs" :key="l.value" :label="l.label" :name="l.value" lazy>
 								<!-- 标题 -->
 								<div class="ae-field">
 									<div class="ae-label">
-										<span>标题 <em class="ae-req">*</em></span>
+										<span>{{ $t('标题') }} <em class="ae-req">*</em></span>
 										<span class="ae-count">{{ (langs[l.value].title || '').length }} / 60</span>
 									</div>
 									<el-input
 										v-model="langs[l.value].title"
 										class="ae-title-input"
 										maxlength="60"
-										placeholder="给文章起个标题…"
+										:placeholder="$t('给文章起个标题…')"
 									/>
 								</div>
 
 								<!-- 摘要 -->
 								<div class="ae-field">
 									<div class="ae-label">
-										<span>摘要</span>
+										<span>{{ $t('摘要') }}</span>
 										<span class="ae-count">{{ (langs[l.value].summary || '').length }} / 160</span>
 									</div>
 									<el-input
@@ -62,15 +62,15 @@
 										type="textarea"
 										:rows="2"
 										maxlength="160"
-										placeholder="用一两句话概括文章，会显示在列表和分享卡片上。"
+										:placeholder="$t('用一两句话概括文章，会显示在列表和分享卡片上。')"
 									/>
 								</div>
 
 								<!-- Slug -->
 								<div class="ae-field">
 									<div class="ae-label">
-										<span>URL 别名 (Slug)</span>
-										<span class="ae-hint">留空自动生成</span>
+										<span>{{ $t('URL 别名 (Slug)') }}</span>
+										<span class="ae-hint">{{ $t('留空自动生成') }}</span>
 									</div>
 									<el-input v-model="langs[l.value].slug" placeholder="how-to-redesign-admin" />
 								</div>
@@ -80,8 +80,8 @@
 								<!-- 正文 -->
 								<div class="ae-field">
 									<div class="ae-label">
-										<span>正文</span>
-										<span class="ae-hint">支持富文本 / HTML</span>
+										<span>{{ $t('正文') }}</span>
+										<span class="ae-hint">{{ $t('支持富文本 / HTML') }}</span>
 									</div>
 									<cl-editor-tinymce
 										v-model="langs[l.value].content"
@@ -104,48 +104,48 @@
 					<!-- 发布设置 -->
 					<div class="ae-panel">
 						<div class="ae-panel-head">
-							<h3>发布设置</h3>
+							<h3>{{ $t('发布设置') }}</h3>
 							<span class="ae-pill" :class="statusClass(form.status)">{{ statusLabel(form.status) }}</span>
 						</div>
 						<div class="ae-field">
-							<div class="ae-label"><span>所属栏目 <em class="ae-req">*</em></span></div>
-							<el-select v-model="form.channelId" style="width: 100%" placeholder="请选择栏目">
+							<div class="ae-label"><span>{{ $t('所属栏目') }} <em class="ae-req">*</em></span></div>
+							<el-select v-model="form.channelId" style="width: 100%" :placeholder="$t('请选择栏目')">
 								<el-option v-for="c in channelOptions" :key="c.id" :label="c.name || c.code" :value="c.id" />
 							</el-select>
 						</div>
 						<div class="ae-field">
-							<div class="ae-label"><span>文章类型</span></div>
+							<div class="ae-label"><span>{{ $t('文章类型') }}</span></div>
 							<el-select v-model="form.type" style="width: 100%">
-								<el-option label="普通文章" value="article" />
-								<el-option label="单页" value="page" />
-								<el-option label="外链" value="link" />
+								<el-option :label="$t('普通文章')" value="article" />
+								<el-option :label="$t('单页')" value="page" />
+								<el-option :label="$t('外链')" value="link" />
 							</el-select>
 						</div>
 						<div class="ae-field">
-							<div class="ae-label"><span>作者</span></div>
-							<el-input v-model="form.author" placeholder="请输入作者" />
+							<div class="ae-label"><span>{{ $t('作者') }}</span></div>
+							<el-input v-model="form.author" :placeholder="$t('请输入作者')" />
 						</div>
 						<div class="ae-meta">
-							<span class="ae-meta-label">发布时间</span>
-							<span class="ae-meta-val">{{ form.publishedAt ? formatDate(form.publishedAt) : '尚未发布' }}</span>
+							<span class="ae-meta-label">{{ $t('发布时间') }}</span>
+							<span class="ae-meta-val">{{ form.publishedAt ? formatDate(form.publishedAt) : $t('尚未发布') }}</span>
 						</div>
 					</div>
 
 					<!-- 展示设置 -->
 					<div class="ae-panel">
 						<div class="ae-panel-head">
-							<h3>展示设置</h3>
+							<h3>{{ $t('展示设置') }}</h3>
 						</div>
 						<div class="ae-switch-row">
-							<span>置顶</span>
+							<span>{{ $t('置顶') }}</span>
 							<el-switch v-model="form.isTop" :active-value="1" :inactive-value="0" />
 						</div>
 						<div class="ae-switch-row">
-							<span>推荐</span>
+							<span>{{ $t('推荐') }}</span>
 							<el-switch v-model="form.isRecommend" :active-value="1" :inactive-value="0" />
 						</div>
 						<div class="ae-field">
-							<div class="ae-label"><span>排序</span></div>
+							<div class="ae-label"><span>{{ $t('排序') }}</span></div>
 							<el-input-number v-model="form.orderNum" :min="1" style="width: 100%" />
 						</div>
 					</div>
@@ -153,12 +153,12 @@
 					<!-- 封面 -->
 					<div class="ae-panel">
 						<div class="ae-panel-head">
-							<h3>封面</h3>
+							<h3>{{ $t('封面') }}</h3>
 						</div>
 						<div class="ae-field">
-							<el-input v-model="form.cover" placeholder="图片地址" />
+							<el-input v-model="form.cover" :placeholder="$t('图片地址')" />
 						</div>
-						<img v-if="form.cover" :src="form.cover" class="ae-cover-img" alt="封面预览" />
+						<img v-if="form.cover" :src="form.cover" class="ae-cover-img" :alt="$t('封面预览')" />
 					</div>
 				</aside>
 			</div>
@@ -170,42 +170,42 @@
 
 			<el-card shadow="never">
 				<div class="toolbar">
-					<el-select v-model="query.channelId" placeholder="全部栏目" clearable style="width: 180px" @change="load">
+					<el-select v-model="query.channelId" :placeholder="$t('全部栏目')" clearable style="width: 180px" @change="load">
 						<el-option v-for="c in channelOptions" :key="c.id" :label="c.name || c.code" :value="c.id" />
 					</el-select>
-					<el-select v-model="query.status" placeholder="全部状态" clearable style="width: 150px" @change="load">
+					<el-select v-model="query.status" :placeholder="$t('全部状态')" clearable style="width: 150px" @change="load">
 						<el-option v-for="s in statusOptions" :key="s.value" :label="s.label" :value="s.value" />
 					</el-select>
-					<el-input v-model="query.keyWord" placeholder="搜索标题" clearable style="width: 200px" @keyup.enter="load" />
-					<el-button type="primary" @click="load">查询</el-button>
-					<el-button @click="openAdd">新增文章</el-button>
+					<el-input v-model="query.keyWord" :placeholder="$t('搜索标题')" clearable style="width: 200px" @keyup.enter="load" />
+					<el-button type="primary" @click="load">{{ $t('查询') }}</el-button>
+					<el-button @click="openAdd">{{ $t('新增文章') }}</el-button>
 				</div>
 
 				<el-table v-loading="loading" :data="list" border>
-					<el-table-column prop="title" label="标题" min-width="240" show-overflow-tooltip />
-					<el-table-column prop="channelName" label="栏目" min-width="120" />
-					<el-table-column label="状态" width="120">
+					<el-table-column prop="title" :label="$t('标题')" min-width="240" show-overflow-tooltip />
+					<el-table-column prop="channelName" :label="$t('栏目')" min-width="120" />
+					<el-table-column :label="$t('状态')" width="120">
 						<template #default="{ row }">
 							<el-tag :type="statusTag(row.status)" effect="plain">
 								{{ statusLabel(row.status) }}
 							</el-tag>
 						</template>
 					</el-table-column>
-					<el-table-column label="推荐" width="90">
+					<el-table-column :label="$t('推荐')" width="90">
 						<template #default="{ row }">
-							<el-tag v-if="row.isRecommend" type="warning" effect="plain">推荐</el-tag>
+							<el-tag v-if="row.isRecommend" type="warning" effect="plain">{{ $t('推荐') }}</el-tag>
 							<span v-else>-</span>
 						</template>
 					</el-table-column>
-					<el-table-column prop="publishedAt" label="发布时间" min-width="170" />
-					<el-table-column prop="createTime" label="创建时间" min-width="170" />
-					<el-table-column label="操作" width="280" fixed="right" align="left">
+					<el-table-column prop="publishedAt" :label="$t('发布时间')" min-width="170" />
+					<el-table-column prop="createTime" :label="$t('创建时间')" min-width="170" />
+					<el-table-column :label="$t('操作')" width="280" fixed="right" align="left">
 						<template #default="{ row }">
 							<div class="ops">
-								<el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+								<el-button link type="primary" @click="openEdit(row)">{{ $t('编辑') }}</el-button>
 								<el-dropdown trigger="click" @command="(cmd: string) => doAction(row, cmd)">
 									<el-button link type="primary">
-										流转
+										{{ $t('流转') }}
 										<el-icon class="el-icon--right"><arrow-down /></el-icon>
 									</el-button>
 									<template #dropdown>
@@ -220,8 +220,8 @@
 										</el-dropdown-menu>
 									</template>
 								</el-dropdown>
-								<el-button link type="primary" @click="openVersions(row)">版本</el-button>
-								<el-button link type="primary" @click="openDistribute(row)">分发</el-button>
+								<el-button link type="primary" @click="openVersions(row)">{{ $t('版本') }}</el-button>
+								<el-button link type="primary" @click="openDistribute(row)">{{ $t('分发') }}</el-button>
 							</div>
 						</template>
 					</el-table-column>
@@ -241,7 +241,7 @@
 		</div>
 
 		<!-- 版本抽屉 -->
-		<el-drawer v-model="versionVisible" title="版本历史" size="520px">
+		<el-drawer v-model="versionVisible" :title="$t('版本历史')" size="520px">
 			<el-timeline v-if="versions.length">
 				<el-timeline-item
 					v-for="v in versions"
@@ -250,22 +250,22 @@
 					placement="top"
 				>
 					<div class="version-item">
-						<span>版本 {{ v.version }} · {{ v.action }}</span>
-						<el-button link type="primary" @click="rollback(v)">回滚到此版本</el-button>
+						<span>{{ $t('版本') }} {{ v.version }} · {{ versionLabel(v.action) }}</span>
+						<el-button link type="primary" @click="rollback(v)">{{ $t('回滚到此版本') }}</el-button>
 					</div>
 				</el-timeline-item>
 			</el-timeline>
-			<el-empty v-else description="暂无版本记录" />
+			<el-empty v-else :description="$t('暂无版本记录')" />
 		</el-drawer>
 
 		<!-- 分发弹窗 -->
-		<el-dialog v-model="distributeVisible" title="分发到站点" width="480px">
+		<el-dialog v-model="distributeVisible" :title="$t('分发到站点')" width="480px">
 			<el-checkbox-group v-model="distributeSiteIds">
 				<el-checkbox v-for="s in sites" :key="s.id" :label="s.id">{{ s.name }}</el-checkbox>
 			</el-checkbox-group>
 			<template #footer>
-				<el-button @click="distributeVisible = false">取消</el-button>
-				<el-button type="primary" @click="confirmDistribute">分发</el-button>
+				<el-button @click="distributeVisible = false">{{ $t('取消') }}</el-button>
+				<el-button type="primary" @click="confirmDistribute">{{ $t('分发') }}</el-button>
 			</template>
 		</el-dialog>
 	</div>
@@ -278,6 +278,7 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { ArrowDown, ArrowLeft } from '@element-plus/icons-vue';
 import { useCool } from '/@/cool';
+import { t } from '/@/plugins/i18n';
 import CmsSiteSwitch from '../components/site-switch.vue';
 import CmsSeoEditor from '../components/seo-editor.vue';
 import { useCmsSite } from '../hooks/use-cms-site';
@@ -309,46 +310,72 @@ const channelOptions = ref<any[]>([]);
 
 const query = reactive<any>({ page: 1, size: 10, channelId: '', status: '', keyWord: '' });
 
-const statusOptions = [
-	{ label: '草稿', value: 0 },
-	{ label: '待审核', value: 1 },
-	{ label: '已发布', value: 2 },
-	{ label: '已下线', value: 3 },
-	{ label: '已驳回', value: 4 },
-	{ label: '定时待发布', value: 5 },
-	{ label: '定时待下线', value: 6 }
-];
+const STATUS_KEYS: Record<number, string> = {
+	0: '草稿',
+	1: '待审核',
+	2: '已发布',
+	3: '已下线',
+	4: '已驳回',
+	5: '定时待发布',
+	6: '定时待下线'
+};
 
-const actionMap: Record<string, { action: string; label: string }[]> = {
+const statusOptions = computed(() =>
+	Object.keys(STATUS_KEYS).map(k => ({
+		label: t(STATUS_KEYS[Number(k)]),
+		value: Number(k)
+	}))
+);
+
+const ACTION_KEYS: Record<number, { action: string; key: string }[]> = {
 	0: [
-		{ action: 'submit', label: '提交审核' },
-		{ action: 'publish', label: '直接发布' },
-		{ action: 'schedulePublish', label: '定时发布' }
+		{ action: 'submit', key: '提交审核' },
+		{ action: 'publish', key: '直接发布' },
+		{ action: 'schedulePublish', key: '定时发布' }
 	],
 	1: [
-		{ action: 'approve', label: '审核通过' },
-		{ action: 'reject', label: '驳回' },
-		{ action: 'backToDraft', label: '退回草稿' }
+		{ action: 'approve', key: '审核通过' },
+		{ action: 'reject', key: '驳回' },
+		{ action: 'backToDraft', key: '退回草稿' }
 	],
 	2: [
-		{ action: 'offline', label: '下线' },
-		{ action: 'scheduleOffline', label: '定时下线' }
+		{ action: 'offline', key: '下线' },
+		{ action: 'scheduleOffline', key: '定时下线' }
 	],
-	3: [{ action: 'republish', label: '重新发布' }],
+	3: [{ action: 'republish', key: '重新发布' }],
 	4: [
-		{ action: 'submit', label: '重新提交' },
-		{ action: 'backToDraft', label: '退回草稿' }
+		{ action: 'submit', key: '重新提交' },
+		{ action: 'backToDraft', key: '退回草稿' }
 	],
-	5: [{ action: 'cancelSchedule', label: '取消定时' }],
-	6: [{ action: 'cancelSchedule', label: '取消定时' }]
+	5: [{ action: 'cancelSchedule', key: '取消定时' }],
+	6: [{ action: 'cancelSchedule', key: '取消定时' }]
 };
 
 function actionsFor(status: number) {
-	return actionMap[status] || [];
+	return (ACTION_KEYS[status] || []).map(i => ({
+		action: i.action,
+		label: t(i.key)
+	}));
+}
+
+const VERSION_ACTION_KEYS: Record<string, string> = {
+	save: '保存',
+	submit: '提交审核',
+	approve: '审核通过',
+	reject: '审核驳回',
+	offline: '下线',
+	rollback: '回滚版本',
+	publish: '直接发布',
+	republish: '重新发布'
+};
+
+/** 版本快照里的 action 是英文枚举，翻译成当前语言文案 */
+function versionLabel(action: string) {
+	return t(VERSION_ACTION_KEYS[action] || action);
 }
 
 function statusLabel(v: number) {
-	return statusOptions.find(s => s.value === v)?.label || '草稿';
+	return statusOptions.value.find(s => s.value === v)?.label || t('草稿');
 }
 
 function statusTag(v: number) {
@@ -507,7 +534,7 @@ async function save() {
 			};
 		}
 		await api.save({ article: form.value, langs: payloadLangs });
-		ElMessage.success('已保存');
+		ElMessage.success(t('已保存'));
 		editVisible.value = false;
 		load();
 	} finally {
@@ -519,19 +546,23 @@ async function save() {
 async function doAction(row: any, action: string) {
 	const payload: any = {};
 	if (action === 'schedulePublish' || action === 'scheduleOffline') {
-		const { value } = await ElMessageBox.prompt('请输入执行时间（YYYY-MM-DD HH:mm:ss）', '定时设置', {
-			inputPlaceholder: '2026-01-01 08:00:00'
-		});
+		const { value } = await ElMessageBox.prompt(
+			t('请输入执行时间（YYYY-MM-DD HH:mm:ss）'),
+			t('定时设置'),
+			{ inputPlaceholder: '2026-01-01 08:00:00' }
+		);
 		payload.scheduledAt = value;
 	}
 	if (action === 'reject') {
-		const { value } = await ElMessageBox.prompt('请输入驳回原因', '驳回', {
-			inputPlaceholder: '请说明驳回原因'
-		});
+		const { value } = await ElMessageBox.prompt(
+			t('请输入驳回原因'),
+			t('驳回'),
+			{ inputPlaceholder: t('请说明驳回原因') }
+		);
 		payload.reason = value;
 	}
 	await api.transition({ id: row.id, action, payload });
-	ElMessage.success('操作成功');
+	ElMessage.success(t('操作成功'));
 	load();
 }
 
@@ -548,9 +579,13 @@ async function openVersions(row: any) {
 }
 
 async function rollback(v: any) {
-	await ElMessageBox.confirm(`确认回滚到版本 ${v.version}？`, '提示', { type: 'warning' });
+	await ElMessageBox.confirm(
+		t('确认回滚到版本 {v}？', { v: String(v.version) }),
+		t('提示'),
+		{ type: 'warning' }
+	);
 	await api.rollback({ id: versionArticleId.value, versionId: v.id });
-	ElMessage.success('已回滚');
+	ElMessage.success(t('已回滚'));
 	versionVisible.value = false;
 	load();
 }
@@ -568,7 +603,7 @@ function openDistribute(row: any) {
 
 async function confirmDistribute() {
 	await api.distribute({ id: distributeArticleId.value, siteIds: distributeSiteIds.value });
-	ElMessage.success('已分发');
+	ElMessage.success(t('已分发'));
 	distributeVisible.value = false;
 }
 

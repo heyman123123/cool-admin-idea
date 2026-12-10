@@ -260,6 +260,11 @@ declare namespace Eps {
 		totalTokens?: number;
 
 		/**
+		 * 本次成本（USD）
+		 */
+		cost?: number;
+
+		/**
 		 * 多模态口径 JSON
 		 */
 		extraUsage?: string;
@@ -397,6 +402,16 @@ declare namespace Eps {
 		 * 是否对成员开放
 		 */
 		isPublic?: number;
+
+		/**
+		 * 输入单价（USD / 1K tokens）
+		 */
+		priceIn?: number;
+
+		/**
+		 * 输出单价（USD / 1K tokens）
+		 */
+		priceOut?: number;
 
 		/**
 		 * 状态
@@ -1104,6 +1119,58 @@ declare namespace Eps {
 		 * 备注
 		 */
 		remark?: string;
+
+		/**
+		 * 创建时间
+		 */
+		createTime?: string;
+
+		/**
+		 * 更新时间
+		 */
+		updateTime?: string;
+
+		/**
+		 * 任意键值
+		 */
+		[key: string]: any;
+	}
+
+	interface CmsArticleSiteEntity {
+		/**
+		 * ID
+		 */
+		id?: number;
+
+		/**
+		 * 文章ID
+		 */
+		articleId?: number;
+
+		/**
+		 * 目标站点ID
+		 */
+		siteId?: number;
+
+		/**
+		 * 目标栏目ID
+		 */
+		channelId?: number;
+
+		/**
+		 * 站点级SEO覆盖
+		 */
+		seo?: any;
+
+		/**
+		 * 状态
+		 */
+		status?: number;
+
+		/**
+		 * 分发发布时间
+		 */
+		publishedAt?: Date;
 
 		/**
 		 * 创建时间
@@ -2650,6 +2717,11 @@ declare namespace Eps {
 		list: CmsChannelEntity[];
 	}
 
+	interface CmsDistributionPageResponse {
+		pagination: PagePagination;
+		list: CmsArticleSiteEntity[];
+	}
+
 	interface CmsModelPageResponse {
 		pagination: PagePagination;
 		list: CmsModelEntity[];
@@ -2740,6 +2812,11 @@ declare namespace Eps {
 		list: RecycleDataEntity[];
 	}
 
+	interface SaasMemberPageResponse {
+		pagination: PagePagination;
+		list: SaasMemberEntity[];
+	}
+
 	interface SpaceInfoPageResponse {
 		pagination: PagePagination;
 		list: SpaceInfoEntity[];
@@ -2753,11 +2830,6 @@ declare namespace Eps {
 	interface TaskInfoPageResponse {
 		pagination: PagePagination;
 		list: TaskInfoEntity[];
-	}
-
-	interface SaasMemberPageResponse {
-		pagination: PagePagination;
-		list: SaasMemberEntity[];
 	}
 
 	interface AiApikey {
@@ -3775,6 +3847,21 @@ declare namespace Eps {
 
 	interface CmsArticle {
 		/**
+		 * 审核工作台-待审队列
+		 */
+		queue(data?: any): Promise<any>;
+
+		/**
+		 * 审核工作台-各状态数量
+		 */
+		stats(data?: any): Promise<any>;
+
+		/**
+		 * 审核工作台-批量通过/驳回
+		 */
+		batch(data?: any): Promise<any>;
+
+		/**
 		 * 状态流转
 		 */
 		transition(data?: any): Promise<any>;
@@ -3838,6 +3925,9 @@ declare namespace Eps {
 		 * 权限标识
 		 */
 		permission: {
+			queue: string;
+			stats: string;
+			batch: string;
 			transition: string;
 			distribute: string;
 			versions: string;
@@ -3856,6 +3946,9 @@ declare namespace Eps {
 		 * 权限状态
 		 */
 		_permission: {
+			queue: boolean;
+			stats: boolean;
+			batch: boolean;
 			transition: boolean;
 			distribute: boolean;
 			versions: boolean;
@@ -3948,6 +4041,25 @@ declare namespace Eps {
 			page: boolean;
 			add: boolean;
 		};
+
+		request: Request;
+	}
+
+	interface CmsDistribution {
+		/**
+		 * 分发记录分页（含文章标题与站点名）
+		 */
+		page(data?: any): Promise<CmsDistributionPageResponse>;
+
+		/**
+		 * 权限标识
+		 */
+		permission: { page: string };
+
+		/**
+		 * 权限状态
+		 */
+		_permission: { page: boolean };
 
 		request: Request;
 	}
@@ -5018,6 +5130,40 @@ declare namespace Eps {
 		request: Request;
 	}
 
+	interface SaasMember {
+		/**
+		 * resetPassword
+		 */
+		resetPassword(data?: any): Promise<any>;
+
+		/**
+		 * 修改
+		 */
+		update(data?: any): Promise<any>;
+
+		/**
+		 * 单个信息
+		 */
+		info(data?: any): Promise<SaasMemberEntity>;
+
+		/**
+		 * 分页查询
+		 */
+		page(data?: any): Promise<SaasMemberPageResponse>;
+
+		/**
+		 * 权限标识
+		 */
+		permission: { resetPassword: string; update: string; info: string; page: string };
+
+		/**
+		 * 权限状态
+		 */
+		_permission: { resetPassword: boolean; update: boolean; info: boolean; page: boolean };
+
+		request: Request;
+	}
+
 	interface SpaceInfo {
 		/**
 		 * 删除
@@ -5213,40 +5359,6 @@ declare namespace Eps {
 		request: Request;
 	}
 
-	interface SaasMember {
-		/**
-		 * resetPassword
-		 */
-		resetPassword(data?: any): Promise<any>;
-
-		/**
-		 * 修改
-		 */
-		update(data?: any): Promise<any>;
-
-		/**
-		 * 单个信息
-		 */
-		info(data?: any): Promise<SaasMemberEntity>;
-
-		/**
-		 * 分页查询
-		 */
-		page(data?: any): Promise<SaasMemberPageResponse>;
-
-		/**
-		 * 权限标识
-		 */
-		permission: { resetPassword: string; update: string; info: string; page: string };
-
-		/**
-		 * 权限状态
-		 */
-		_permission: { resetPassword: boolean; update: boolean; info: boolean; page: boolean };
-
-		request: Request;
-	}
-
 	interface RequestOptions {
 		url: string;
 		method?: "OPTIONS" | "GET" | "HEAD" | "POST" | "PUT" | "DELETE" | "TRACE" | "CONNECT";
@@ -5289,7 +5401,13 @@ declare namespace Eps {
 				user: BaseSysUser;
 			};
 		};
-		cms: { article: CmsArticle; channel: CmsChannel; model: CmsModel; site: CmsSite };
+		cms: {
+			article: CmsArticle;
+			channel: CmsChannel;
+			distribution: CmsDistribution;
+			model: CmsModel;
+			site: CmsSite;
+		};
 		dict: { info: DictInfo; type: DictType };
 		pay: {
 			account: PayAccount;
@@ -5308,8 +5426,8 @@ declare namespace Eps {
 		};
 		plugin: { info: PluginInfo };
 		recycle: { data: RecycleData };
+		saas: { member: SaasMember };
 		space: { info: SpaceInfo; type: SpaceType };
 		task: { info: TaskInfo };
-		saas: { member: SaasMember };
 	};
 }

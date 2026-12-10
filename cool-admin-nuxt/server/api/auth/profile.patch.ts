@@ -14,7 +14,10 @@ export default defineEventHandler(async (event) => {
   await requireMember(event, site);
   const accessToken = getCookie(event, ACCESS_COOKIE);
   if (!accessToken) {
-    throw createError({ statusCode: 401, statusMessage: '登录已失效' });
+    throw createError({
+    statusCode: 401,
+    statusMessage: tServer(event, 'auth.sessionExpired', '登录已失效'),
+  });
   }
   const payload: Record<string, any> = {};
   if (body?.nickname !== undefined) payload.nickname = String(body.nickname).trim();
@@ -30,11 +33,14 @@ export default defineEventHandler(async (event) => {
   if (!result.ok || !result.data) {
     if (result.status === 401) {
       clearAuthCookies(event);
-      throw createError({ statusCode: 401, statusMessage: '登录已失效' });
+      throw createError({
+    statusCode: 401,
+    statusMessage: tServer(event, 'auth.sessionExpired', '登录已失效'),
+  });
     }
     throw createError({
       statusCode: result.status === 502 ? 503 : 400,
-      statusMessage: result.message || '资料更新失败',
+      statusMessage: result.message || tServer(event, 'auth.profileFailed', '资料更新失败'),
     });
   }
   return { member: safeMember(result.data) };

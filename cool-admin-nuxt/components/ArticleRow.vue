@@ -6,8 +6,10 @@ const props = defineProps<{
   channelName?: string | null;
 }>();
 
-const href = computed(() => (props.article.slug ? `/article/${props.article.slug}` : '#'));
-const title = computed(() => props.article.title || '未命名文章');
+const { t } = useI18n();
+const { articleUrl } = useCmsUrl();
+const href = computed(() => articleUrl(props.article.slug));
+const title = computed(() => props.article.title || t('common.untitledArticle'));
 </script>
 
 <template>
