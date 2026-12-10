@@ -127,7 +127,7 @@ export class AiReportService extends BaseService {
 
   /**
    * 日汇总报表：读 ai_usage_daily（数据由 rollupDaily 每日 00:10 汇总）
-   * 用于大时间区间加速查询；avgDuration 该表不存，恒为 0
+   * 用于大时间区间加速查询；avgDuration 由 durationMs 合计除以请求次数得出
    * @param query { from, to, dimension(team/member/model/channel) }
    */
   async daily(query: any): Promise<{ trend: any[]; rows: any[]; total: any }> {
@@ -172,7 +172,8 @@ export class AiReportService extends BaseService {
         COALESCE(SUM(d.requests), 0) AS requests,
         COALESCE(SUM(d.promptTokens), 0) AS promptTokens,
         COALESCE(SUM(d.completionTokens), 0) AS completionTokens,
-        COALESCE(SUM(d.totalTokens), 0) AS totalTokens
+        COALESCE(SUM(d.totalTokens), 0) AS totalTokens,
+        COALESCE(SUM(d.durationMs), 0) AS durationMs
       FROM ai_usage_daily d
       ${join}
       WHERE 1 = 1 ${where}
@@ -185,7 +186,8 @@ export class AiReportService extends BaseService {
       `SELECT COALESCE(SUM(d.requests), 0) AS requests,
         COALESCE(SUM(d.promptTokens), 0) AS promptTokens,
         COALESCE(SUM(d.completionTokens), 0) AS completionTokens,
-        COALESCE(SUM(d.totalTokens), 0) AS totalTokens
+        COALESCE(SUM(d.totalTokens), 0) AS totalTokens,
+        COALESCE(SUM(d.durationMs), 0) AS durationMs
       FROM ai_usage_daily d
       WHERE 1 = 1 ${where}`,
       params
@@ -210,7 +212,9 @@ export class AiReportService extends BaseService {
       promptTokens: this.toNum(r.promptTokens),
       completionTokens: this.toNum(r.completionTokens),
       totalTokens: this.toNum(r.totalTokens),
-      avgDuration: 0,
+      avgDuration: this.toNum(r.requests)
+        ? Math.round(this.toNum(r.durationMs) / this.toNum(r.requests))
+        : 0,
     }));
     const trend = (trendRaw || []).map((r: any) => ({
       date: r.date,
@@ -223,7 +227,9 @@ export class AiReportService extends BaseService {
       promptTokens: this.toNum(t.promptTokens),
       completionTokens: this.toNum(t.completionTokens),
       totalTokens: this.toNum(t.totalTokens),
-      avgDuration: 0,
+      avgDuration: this.toNum(t.requests)
+        ? Math.round(this.toNum(t.durationMs) / this.toNum(t.requests))
+        : 0,
     };
     return { trend, rows, total };
   }

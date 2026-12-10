@@ -36,34 +36,35 @@ import * as entity33 from './modules/pay/entity/_transformer';
 import * as entity34 from './modules/dict/entity/type';
 import * as entity35 from './modules/dict/entity/info';
 import * as entity36 from './modules/cms/entity/site_user';
-import * as entity37 from './modules/cms/entity/site';
-import * as entity38 from './modules/cms/entity/model';
-import * as entity39 from './modules/cms/entity/channel_lang';
-import * as entity40 from './modules/cms/entity/channel';
-import * as entity41 from './modules/cms/entity/article_version';
-import * as entity42 from './modules/cms/entity/article_site';
-import * as entity43 from './modules/cms/entity/article_lang';
-import * as entity44 from './modules/cms/entity/article';
-import * as entity45 from './modules/base/entity/base';
-import * as entity46 from './modules/base/entity/sys/user_role';
-import * as entity47 from './modules/base/entity/sys/user';
-import * as entity48 from './modules/base/entity/sys/role_menu';
-import * as entity49 from './modules/base/entity/sys/role_department';
-import * as entity50 from './modules/base/entity/sys/role';
-import * as entity51 from './modules/base/entity/sys/param';
-import * as entity52 from './modules/base/entity/sys/menu';
-import * as entity53 from './modules/base/entity/sys/log';
-import * as entity54 from './modules/base/entity/sys/department';
-import * as entity55 from './modules/base/entity/sys/conf';
-import * as entity56 from './modules/ai/entity/usage_log';
-import * as entity57 from './modules/ai/entity/usage_daily';
-import * as entity58 from './modules/ai/entity/team';
-import * as entity59 from './modules/ai/entity/route';
-import * as entity60 from './modules/ai/entity/provider';
-import * as entity61 from './modules/ai/entity/model';
-import * as entity62 from './modules/ai/entity/member';
-import * as entity63 from './modules/ai/entity/channel';
-import * as entity64 from './modules/ai/entity/apikey';
+import * as entity37 from './modules/cms/entity/site_lang';
+import * as entity38 from './modules/cms/entity/site';
+import * as entity39 from './modules/cms/entity/model';
+import * as entity40 from './modules/cms/entity/channel_lang';
+import * as entity41 from './modules/cms/entity/channel';
+import * as entity42 from './modules/cms/entity/article_version';
+import * as entity43 from './modules/cms/entity/article_site';
+import * as entity44 from './modules/cms/entity/article_lang';
+import * as entity45 from './modules/cms/entity/article';
+import * as entity46 from './modules/base/entity/base';
+import * as entity47 from './modules/base/entity/sys/user_role';
+import * as entity48 from './modules/base/entity/sys/user';
+import * as entity49 from './modules/base/entity/sys/role_menu';
+import * as entity50 from './modules/base/entity/sys/role_department';
+import * as entity51 from './modules/base/entity/sys/role';
+import * as entity52 from './modules/base/entity/sys/param';
+import * as entity53 from './modules/base/entity/sys/menu';
+import * as entity54 from './modules/base/entity/sys/log';
+import * as entity55 from './modules/base/entity/sys/department';
+import * as entity56 from './modules/base/entity/sys/conf';
+import * as entity57 from './modules/ai/entity/usage_log';
+import * as entity58 from './modules/ai/entity/usage_daily';
+import * as entity59 from './modules/ai/entity/team';
+import * as entity60 from './modules/ai/entity/route';
+import * as entity61 from './modules/ai/entity/provider';
+import * as entity62 from './modules/ai/entity/model';
+import * as entity63 from './modules/ai/entity/member';
+import * as entity64 from './modules/ai/entity/channel';
+import * as entity65 from './modules/ai/entity/apikey';
 export const entities = [
   ...Object.values(entity0),
   ...Object.values(entity1),
@@ -130,4 +131,5 @@ export const entities = [
   ...Object.values(entity62),
   ...Object.values(entity63),
   ...Object.values(entity64),
+  ...Object.values(entity65),
 ];

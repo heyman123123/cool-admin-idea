@@ -1,5 +1,5 @@
 import { Inject, Provide } from '@midwayjs/core';
-import { BaseService } from '@cool-midway/core';
+import { BaseService, CoolCommException } from '@cool-midway/core';
 import { InjectEntityModel } from '@midwayjs/typeorm';
 import { Repository } from 'typeorm';
 import * as moment from 'moment';
@@ -270,6 +270,7 @@ export class AiUsageService extends BaseService {
       .addSelect('COALESCE(SUM(log.promptTokens),0)', 'promptTokens')
       .addSelect('COALESCE(SUM(log.completionTokens),0)', 'completionTokens')
       .addSelect('COALESCE(SUM(log.totalTokens),0)', 'totalTokens')
+      .addSelect('COALESCE(SUM(log.duration),0)', 'durationMs')
       .where('log.createTime LIKE :day', { day: `${day}%` })
       .groupBy('log.teamId')
       .addGroupBy('log.memberId')
@@ -297,11 +298,44 @@ export class AiUsageService extends BaseService {
           promptTokens: Number(r.promptTokens) || 0,
           completionTokens: Number(r.completionTokens) || 0,
           totalTokens: Number(r.totalTokens) || 0,
+          durationMs: Number(r.durationMs) || 0,
         }))
       );
     }
 
     return { date: day, rows: rows.length };
+  }
+
+  /**
+   * 区间回填：从 from 到 to（含）逐日重算，用于 ai_usage_daily 上线前的历史补数。
+   * 单次最多 60 天，避免一次跑太久。
+   */
+  async rollupRange(from: string, to: string): Promise<any> {
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    if (!re.test(from) || !re.test(to)) {
+      throw new CoolCommException('日期格式应为 YYYY-MM-DD');
+    }
+    const start = moment(from, 'YYYY-MM-DD');
+    const end = moment(to, 'YYYY-MM-DD');
+    const days = end.diff(start, 'days') + 1;
+    if (days < 1) {
+      throw new CoolCommException('结束日期不能早于开始日期');
+    }
+    if (days > 60) {
+      throw new CoolCommException('单次最多回填 60 天，请分段执行');
+    }
+    const results: any[] = [];
+    for (let i = 0; i < days; i++) {
+      const day = start.clone().add(i, 'day').format('YYYY-MM-DD');
+      results.push(await this.rollupDaily(day));
+    }
+    return {
+      from,
+      to,
+      days,
+      rows: results.reduce((sum, r) => sum + (r.rows || 0), 0),
+      detail: results,
+    };
   }
 
   private notEmpty(v: any): boolean {

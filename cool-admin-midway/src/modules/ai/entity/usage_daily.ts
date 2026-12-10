@@ -35,4 +35,7 @@ export class AiUsageDailyEntity extends BaseEntity {
 
   @Column({ comment: '合计 token', type: 'int', default: 0 })
   totalTokens: number;
+
+  @Column({ comment: '耗时合计(ms)，除以请求次数得到平均耗时', type: 'int', default: 0 })
+  durationMs: number;
 }

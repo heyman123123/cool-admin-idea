@@ -8,6 +8,7 @@ import { CmsChannelLangEntity } from '../entity/channel_lang';
 import { CmsArticleEntity } from '../entity/article';
 import { CmsArticleLangEntity } from '../entity/article_lang';
 import { CmsArticleSiteEntity } from '../entity/article_site';
+import { CmsSiteLangEntity } from '../entity/site_lang';
 import { CmsCacheService } from './cache';
 import { mergeSeo } from './seo';
 import { pickLang } from '../util/i18n';
@@ -23,6 +24,9 @@ import { CmsOpenGuardService } from './guard';
 export class CmsOpenService extends BaseService {
   @InjectEntityModel(CmsSiteEntity)
   siteEntity: Repository<CmsSiteEntity>;
+
+  @InjectEntityModel(CmsSiteLangEntity)
+  siteLangEntity: Repository<CmsSiteLangEntity>;
 
   @InjectEntityModel(CmsChannelEntity)
   channelEntity: Repository<CmsChannelEntity>;
@@ -55,7 +59,7 @@ export class CmsOpenService extends BaseService {
   /**
    * 解析站点（按 code）
    */
-  async getSite(code: string): Promise<any> {
+  async getSite(code: string, lang?: string): Promise<any> {
     if (!code) {
       throw new CoolCommException('缺少站点标识');
     }
@@ -63,9 +67,21 @@ export class CmsOpenService extends BaseService {
     if (!site) {
       throw new CoolCommException('站点不存在或未启用');
     }
+    // 站点名称按语言取，缺失则回落站点默认名称（列表里也能看到当前语言的站名）
+    const useLang = lang || site.defaultLang;
+    const langRows = await this.siteLangEntity.find({
+      where: { siteId: site.id },
+    });
+    const picked = pickLang(langRows as any[], useLang, site.defaultLang, [
+      'name',
+      'title',
+      'keywords',
+      'description',
+    ]);
+    const langInfo = picked.row || {};
     return {
       id: site.id,
-      name: site.name,
+      name: langInfo.name || site.name,
       code: site.code,
       domain: site.domain,
       logo: site.logo,
@@ -73,6 +89,12 @@ export class CmsOpenService extends BaseService {
       langs: site.langs || [site.defaultLang],
       theme: site.theme,
       seo: site.seo || {},
+      langSeo: {
+        title: langInfo.title || '',
+        keywords: langInfo.keywords || '',
+        description: langInfo.description || '',
+      },
+      _nameFallback: !langInfo.name,
     };
   }
 

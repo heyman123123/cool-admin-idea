@@ -16,7 +16,13 @@
 		</cl-row>
 
 		<cl-row>
-			<cl-table ref="Table" />
+			<cl-table ref="Table">
+			<template #column-__lang="{ scope }">
+				<el-button link type="primary" @click="openNames(scope.row)">
+					{{ t('名称') }}
+				</el-button>
+			</template>
+		</cl-table>
 		</cl-row>
 
 		<cl-row>
@@ -25,12 +31,53 @@
 		</cl-row>
 
 		<cl-upsert ref="Upsert" />
+
+		<!-- 站点名称/SEO 按语言区分，默认语言的名称存在 cms_site.name 上 -->
+		<el-dialog v-model="langVisible" :title="t('多语言名称与 SEO')" width="680px">
+			<el-alert
+				v-if="!langRows.length"
+				type="info"
+				:closable="false"
+				:title="t('该站点未启用多语言，请先在站点设置里勾选启用语言')"
+			/>
+			<el-form v-else label-width="120px">
+				<el-tabs v-model="langTab">
+					<el-tab-pane
+						v-for="row in langRows"
+						:key="row.lang"
+						:label="row.label"
+						:name="row.lang"
+					>
+						<el-form-item :label="t('站点名称')">
+							<el-input v-model="row.name" :placeholder="langSite?.name" />
+						</el-form-item>
+						<el-form-item :label="t('SEO 标题')">
+							<el-input v-model="row.title" />
+						</el-form-item>
+						<el-form-item :label="t('SEO 关键词')">
+							<el-input v-model="row.keywords" />
+						</el-form-item>
+						<el-form-item :label="t('SEO 描述')">
+							<el-input v-model="row.description" type="textarea" :rows="3" />
+						</el-form-item>
+					</el-tab-pane>
+				</el-tabs>
+			</el-form>
+			<template #footer>
+				<el-button @click="langVisible = false">{{ t('取消') }}</el-button>
+				<el-button type="primary" :loading="langSaving" @click="saveNames">
+					{{ t('保存') }}
+				</el-button>
+			</template>
+		</el-dialog>
 	</cl-crud>
 </template>
 
 <script lang="ts" setup>
 defineOptions({ name: 'cms-site' });
 
+import { ref, reactive } from 'vue';
+import { ElMessage } from 'element-plus';
 import { useCrud, useTable, useUpsert } from '@cool-vue/crud';
 import { useCool } from '/@/cool';
 import { t } from '/@/plugins/i18n';
@@ -72,6 +119,7 @@ const Table = useTable({
 		},
 		{ label: t('排序'), prop: 'orderNum', width: 90, sortable: 'desc' },
 		{ label: t('创建时间'), prop: 'createTime', minWidth: 170 },
+		{ label: t('多语言'), prop: '__lang', width: 100 },
 		{ type: 'op', width: 160, buttons: ['edit', 'delete'] }
 	]
 });
@@ -166,6 +214,72 @@ const Upsert = useUpsert({
 		next(payload);
 	}
 });
+
+// ---- 站点多语言名称 ----
+const langVisible = ref(false);
+const langSaving = ref(false);
+const langTab = ref('');
+const langSite = ref<any>(null);
+const langRows = reactive<any[]>([]) as any[];
+
+async function openNames(row: any) {
+	langSite.value = row;
+	const langs: string[] = (row.langs || []).length
+		? row.langs
+		: [row.defaultLang].filter(Boolean);
+	langRows.splice(
+		0,
+		langRows.length,
+		...langs.map(lang => ({
+			lang,
+			label:
+				langOptions.value.find(o => o.value === lang)?.label ||
+				lang,
+			name: '',
+			title: '',
+			keywords: '',
+			description: ''
+		}))
+	);
+	langTab.value = langs[0] || '';
+	langVisible.value = true;
+	try {
+		const names = await api['names/detail']({ siteId: row.id });
+		for (const item of langRows) {
+			const hit = names && names[item.lang];
+			if (hit) {
+				item.name = hit.name || '';
+				item.title = hit.title || '';
+				item.keywords = hit.keywords || '';
+				item.description = hit.description || '';
+			}
+		}
+	} catch (e) {
+		ElMessage.error(t('多语言名称加载失败'));
+	}
+}
+
+async function saveNames() {
+	langSaving.value = true;
+	try {
+		const names: Record<string, any> = {};
+		for (const item of langRows) {
+			names[item.lang] = {
+				name: item.name,
+				title: item.title,
+				keywords: item.keywords,
+				description: item.description
+			};
+		}
+		await api.names({ siteId: langSite.value.id, names });
+		ElMessage.success(t('保存成功'));
+		langVisible.value = false;
+	} catch (e) {
+		ElMessage.error(t('保存失败'));
+	} finally {
+		langSaving.value = false;
+	}
+}
 
 // cl-crud 首次挂载不会自动请求，必须显式 refresh，否则首屏列表为空（BUG-6）
 const Crud = useCrud({ service: api }, app => {
